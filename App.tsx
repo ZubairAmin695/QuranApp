@@ -2,13 +2,14 @@
  * Quran App — React Native CLI
  * Data: api.alquran.cloud (Uthmani text, Sahih International, Mishary Alafasy audio)
  */
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { StatusBar, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BookmarksProvider } from './src/bookmarks';
+import AnimatedSplash from './src/components/AnimatedSplash';
 import type { RootStackParamList, TabParamList } from './src/navigation';
 import SurahListScreen from './src/screens/SurahListScreen';
 import ReaderScreen from './src/screens/ReaderScreen';
@@ -63,9 +64,12 @@ function Tabs() {
 }
 
 export default function App() {
+  const [splashVisible, setSplashVisible] = useState(true);
+  const hideSplash = useCallback(() => setSplashVisible(false), []);
+
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={splashVisible ? 'light-content' : 'dark-content'} />
       <BookmarksProvider>
         <NavigationContainer theme={theme}>
           <Stack.Navigator screenOptions={{ headerTintColor: colors.primary }}>
@@ -78,6 +82,7 @@ export default function App() {
           </Stack.Navigator>
         </NavigationContainer>
       </BookmarksProvider>
+      {splashVisible && <AnimatedSplash onFinish={hideSplash} />}
     </SafeAreaProvider>
   );
 }
