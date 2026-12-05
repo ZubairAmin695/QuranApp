@@ -62,6 +62,7 @@ export type PrayerDay = {
   };
   gregorian: string;
   method: string; // calculation authority chosen for this location
+  timezone: string; // IANA zone the timings are in, e.g. "Europe/London"
 };
 
 async function getJson<T>(url: string): Promise<T> {
@@ -131,9 +132,11 @@ type EditionSingle = {
   surah: { number: number; englishName: string; name: string };
 };
 
+/** Day index used to pick the ayah of the day shown at `time`. */
+export const ayahDay = (time = Date.now()) => Math.floor(time / 86400000);
+
 /** A different ayah each day, the same for everyone on that day. */
-export function fetchAyahOfDay(): Promise<AyahOfDay> {
-  const day = Math.floor(Date.now() / 86400000);
+export function fetchAyahOfDay(day = ayahDay()): Promise<AyahOfDay> {
   const n = ((day * 7919) % 6236) + 1;
   return cached(`cache:aotd:${day}`, async () => {
     const [ar, en, ur] = await getJson<EditionSingle[]>(
@@ -218,7 +221,7 @@ export function fetchPrayerTimes(
     date.getMonth() + 1,
   )}-${date.getFullYear()}`;
   const byCoords = place.lat != null && place.lng != null;
-  return cached(`cache:prayer:v3:${placeKey(place)}:${d}`, async () => {
+  return cached(`cache:prayer:v4:${placeKey(place)}:${d}`, async () => {
     const data = await getJson<any>(
       `${ALADHAN}/${byCoords ? 'timings' : 'timingsByCity'}/${d}?${placeQuery(
         place,
@@ -240,6 +243,7 @@ export function fetchPrayerTimes(
       },
       gregorian: data.date.readable,
       method: data.meta?.method?.name ?? '',
+      timezone: data.meta?.timezone ?? '',
     };
   });
 }

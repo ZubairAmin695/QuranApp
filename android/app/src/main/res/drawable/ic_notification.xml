@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar notification icon: crescent and star (white silhouette). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10.93,4.01A8.5,8.5 0 1,0 18.30,15.87A7.0,7.0 0 0,1 10.93,4.01Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M17.20,5.50L17.93,7.59L20.15,7.64L18.39,8.99L19.02,11.11L17.20,9.85L15.38,11.11L16.01,8.99L14.25,7.64L16.47,7.59Z" />
+</vector>

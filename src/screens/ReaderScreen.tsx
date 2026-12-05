@@ -148,16 +148,22 @@ export default function ReaderScreen({ route }: Props) {
               </View>
             ) : undefined
           }
-          onScrollToIndexFailed={info =>
+          onScrollToIndexFailed={info => {
+            // Row not rendered yet: jump near it by average height so it
+            // gets rendered, then scroll to it precisely.
+            listRef.current?.scrollToOffset({
+              offset: info.averageItemLength * info.index,
+              animated: false,
+            });
             setTimeout(
               () =>
                 listRef.current?.scrollToIndex({
                   index: info.index,
                   animated: true,
                 }),
-              200,
-            )
-          }
+              250,
+            );
+          }}
           renderItem={({ item, index }) => {
             const active = playing === index;
             const marked = isBookmarked(surah, item.numberInSurah);

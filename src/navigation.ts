@@ -1,5 +1,7 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+
 export type RootStackParamList = {
-  Tabs: undefined;
+  Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Surahs: undefined;
   Reader: { surah: number; title: string; ayah?: number };
   Search: undefined;

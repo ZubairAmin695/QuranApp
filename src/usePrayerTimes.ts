@@ -1,21 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchPrayerTimes, PrayerDay, PrayerPlace } from './api';
 import { defaultHanafi } from './location';
-import { useSettings } from './settings';
+import { Settings, useSettings } from './settings';
 
 /** The place (and Asr method) prayer-time requests should use. */
+export function placeFromSettings(s: Settings): PrayerPlace {
+  return {
+    city: s.city,
+    country: s.country,
+    lat: s.lat,
+    lng: s.lng,
+    hanafi:
+      s.asr === 'auto' ? defaultHanafi(s.countryCode) : s.asr === 'hanafi',
+  };
+}
+
 export function usePrayerPlace(): PrayerPlace {
   const { settings: s } = useSettings();
+  const { asr, city, country, countryCode, lat, lng } = s;
   return useMemo(
-    () => ({
-      city: s.city,
-      country: s.country,
-      lat: s.lat,
-      lng: s.lng,
-      hanafi:
-        s.asr === 'auto' ? defaultHanafi(s.countryCode) : s.asr === 'hanafi',
-    }),
-    [s.asr, s.city, s.country, s.countryCode, s.lat, s.lng],
+    () =>
+      placeFromSettings({ ...s, asr, city, country, countryCode, lat, lng }),
+    // only the location fields matter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [asr, city, country, countryCode, lat, lng],
   );
 }
 

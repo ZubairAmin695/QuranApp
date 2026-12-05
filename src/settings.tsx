@@ -10,6 +10,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type LastRead = { surah: number; title: string; ayah: number };
 
+export type AlertPrayer = 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha';
+
 export type Settings = {
   city: string;
   country: string;
@@ -25,6 +27,13 @@ export type Settings = {
   showUrdu: boolean;
   lastRead: LastRead | null;
   mushafPage: number;
+  /** notification at each prayer time (per prayer) */
+  prayerAlerts: Record<AlertPrayer, boolean>;
+  /** daily ayah notification and its local time "HH:mm" */
+  ayahAlert: boolean;
+  ayahTime: string;
+  /** whether the notification permission prompt has been shown */
+  notifyAsked: boolean;
 };
 
 const DEFAULTS: Settings = {
@@ -39,33 +48,55 @@ const DEFAULTS: Settings = {
   showUrdu: true,
   lastRead: null,
   mushafPage: 1,
+  prayerAlerts: {
+    Fajr: true,
+    Dhuhr: true,
+    Asr: true,
+    Maghrib: true,
+    Isha: true,
+  },
+  ayahAlert: true,
+  ayahTime: '08:00',
+  notifyAsked: false,
 };
 
 const KEY = 'settings';
-type Ctx = { settings: Settings; update: (patch: Partial<Settings>) => void };
+type Ctx = {
+  settings: Settings;
+  update: (patch: Partial<Settings>) => void;
+  /** true once saved settings have been read from storage */
+  ready: boolean;
+};
 const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY).then(v => {
-      if (!v) {
-        return;
-      }
-      const saved = JSON.parse(v);
-      // Settings from before location support only had a typed city: keep it
-      // (by name) but still ask for the device location on next launch.
-      if (saved.city && !saved.locationSource) {
-        Object.assign(saved, {
-          lat: null,
-          lng: null,
-          countryCode: '',
-          locationSource: 'default',
+    AsyncStorage.getItem(KEY)
+      .then(v => {
+        if (!v) {
+          return;
+        }
+        const saved = JSON.parse(v);
+        // Settings from before location support only had a typed city: keep it
+        // (by name) but still ask for the device location on next launch.
+        if (saved.city && !saved.locationSource) {
+          Object.assign(saved, {
+            lat: null,
+            lng: null,
+            countryCode: '',
+            locationSource: 'default',
+          });
+        }
+        setSettings({
+          ...DEFAULTS,
+          ...saved,
+          prayerAlerts: { ...DEFAULTS.prayerAlerts, ...saved.prayerAlerts },
         });
-      }
-      setSettings({ ...DEFAULTS, ...saved });
-    });
+      })
+      .finally(() => setReady(true));
   }, []);
 
   const update = useCallback((patch: Partial<Settings>) => {
@@ -76,7 +107,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const value = useMemo(() => ({ settings, update }), [settings, update]);
+  const value = useMemo(
+    () => ({ settings, update, ready }),
+    [settings, update, ready],
+  );
   return (
     <SettingsContext.Provider value={value}>
       {children}

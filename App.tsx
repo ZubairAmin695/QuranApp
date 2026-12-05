@@ -3,16 +3,22 @@
  * Data: api.alquran.cloud (Uthmani text, Sahih International, Jalandhry Urdu,
  * Mishary Alafasy audio), api.aladhan.com (prayer times), hisnmuslim.com
  * (duas), fawazahmed0/hadith-api (Sahih al-Bukhari) and QUL (16-line mushaf).
+ * Local notifications: react-native-notify-kit (maintained Notifee fork).
  */
 import React, { useCallback, useState } from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import {
+  createNavigationContainerRef,
+  DefaultTheme,
+  NavigationContainer,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BookmarksProvider } from './src/bookmarks';
 import { SettingsProvider } from './src/settings';
 import AnimatedSplash from './src/components/AnimatedSplash';
+import NotificationManager from './src/components/NotificationManager';
 import TabBar from './src/components/TabBar';
 import type { RootStackParamList, TabParamList } from './src/navigation';
 import HomeScreen from './src/screens/HomeScreen';
@@ -34,6 +40,7 @@ import HadithScreen from './src/screens/HadithScreen';
 import HadithBookScreen from './src/screens/HadithBookScreen';
 import { colors } from './src/theme';
 
+const navRef = createNavigationContainerRef<RootStackParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
@@ -66,13 +73,15 @@ function Tabs() {
 export default function App() {
   const [splashVisible, setSplashVisible] = useState(true);
   const hideSplash = useCallback(() => setSplashVisible(false), []);
+  const [navReady, setNavReady] = useState(false);
+  const onNavReady = useCallback(() => setNavReady(true), []);
 
   return (
     <SafeAreaProvider>
       <StatusBar barStyle={splashVisible ? 'light-content' : 'dark-content'} />
       <SettingsProvider>
         <BookmarksProvider>
-          <NavigationContainer theme={theme}>
+          <NavigationContainer ref={navRef} theme={theme} onReady={onNavReady}>
             <Stack.Navigator screenOptions={{ headerShown: false }}>
               <Stack.Screen name="Tabs" component={Tabs} />
               <Stack.Screen name="Surahs" component={SurahListScreen} />
@@ -89,6 +98,7 @@ export default function App() {
               <Stack.Screen name="HadithBook" component={HadithBookScreen} />
             </Stack.Navigator>
           </NavigationContainer>
+          <NotificationManager navRef={navRef} navReady={navReady} />
         </BookmarksProvider>
       </SettingsProvider>
       {splashVisible && <AnimatedSplash onFinish={hideSplash} />}

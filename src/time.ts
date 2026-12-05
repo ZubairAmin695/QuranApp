@@ -60,3 +60,40 @@ export function formatRemaining(ms: number) {
   const m = mins % 60;
   return h ? `${h}h ${m}m` : `${m}m`;
 }
+
+/**
+ * The instant at which it is `hhmm` on the given calendar day in `timeZone`
+ * (IANA name). Falls back to the device's zone when it is unknown.
+ */
+export function zonedTime(day: Date, hhmm: string, timeZone?: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const y = day.getFullYear();
+  const mo = day.getMonth();
+  const d = day.getDate();
+  if (!timeZone) {
+    return new Date(y, mo, d, h, m).getTime();
+  }
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+    });
+    // wall-clock time in the zone, read back as if it were UTC
+    const wall = (t: number) => {
+      const p: Record<string, number> = {};
+      fmt.formatToParts(t).forEach(x => (p[x.type] = Number(x.value)));
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute);
+    };
+    const target = Date.UTC(y, mo, d, h, m);
+    let t = target - (wall(target) - target);
+    t += target - wall(t); // second pass settles DST changes
+    return t;
+  } catch {
+    return new Date(y, mo, d, h, m).getTime();
+  }
+}

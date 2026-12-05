@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -25,6 +25,7 @@ import {
 import { AyahOfDay, fetchAyahOfDay, PRAYERS } from '../api';
 import type { RootStackParamList } from '../navigation';
 import { detectPlace } from '../location';
+import { askNotificationsOnce } from '../notifications';
 import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
 import {
@@ -43,6 +44,8 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { settings, update } = useSettings();
   const [locError, setLocError] = useState(false);
+  const notifyAsked = useRef(settings.notifyAsked);
+  notifyAsked.current = settings.notifyAsked;
 
   // First launch: find the user's city from the device location.
   useEffect(() => {
@@ -53,7 +56,13 @@ export default function HomeScreen() {
       () =>
         detectPlace().then(
           place => update({ ...place, locationSource: 'gps' }),
-          () => setLocError(true),
+          () => {
+            setLocError(true);
+            // still offer prayer/ayah alerts (prayer times use the default city)
+            if (!notifyAsked.current) {
+              askNotificationsOnce(update);
+            }
+          },
         ),
       3500, // after the splash animation
     );
