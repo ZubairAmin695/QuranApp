@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -9,17 +10,54 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check, LocateFixed, MapPin } from 'lucide-react-native';
 import ScreenHeader from '../components/ScreenHeader';
-import { useSettings } from '../settings';
+import { defaultHanafi, detectPlace } from '../location';
+import { Settings, useSettings } from '../settings';
 import { colors, radius } from '../theme';
+
+const ASR: { key: Settings['asr']; label: string }[] = [
+  { key: 'auto', label: 'Auto' },
+  { key: 'standard', label: 'Standard' },
+  { key: 'hanafi', label: 'Hanafi' },
+];
 
 export default function SettingsScreen() {
   const { settings, update } = useSettings();
-  const [city, setCity] = useState(settings.city);
-  const [country, setCountry] = useState(settings.country);
-  const dirty =
-    city.trim() !== settings.city || country.trim() !== settings.country;
+  const [city, setCity] = useState(
+    settings.locationSource === 'manual' ? settings.city : '',
+  );
+  const [country, setCountry] = useState(
+    settings.locationSource === 'manual' ? settings.country : '',
+  );
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
+
+  const useGps = () => {
+    setLocating(true);
+    setLocError(null);
+    detectPlace()
+      .then(place => update({ ...place, locationSource: 'gps' }))
+      .catch(e => setLocError(e.message))
+      .finally(() => setLocating(false));
+  };
+  const saveManual = () =>
+    update({
+      city: city.trim(),
+      country: country.trim(),
+      countryCode: '',
+      lat: null,
+      lng: null,
+      locationSource: 'manual',
+    });
+
+  const source =
+    settings.locationSource === 'gps'
+      ? 'From your device location'
+      : settings.locationSource === 'manual'
+      ? 'Entered manually'
+      : 'Default — location not set yet';
+  const autoAsr = defaultHanafi(settings.countryCode) ? 'Hanafi' : 'Standard';
 
   return (
     <View style={styles.screen}>
@@ -28,29 +66,84 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.section}>Location (for prayer times)</Text>
+        <Text style={styles.section}>Location</Text>
         <View style={styles.card}>
-          <Text style={styles.label}>City</Text>
-          <TextInput style={styles.input} value={city} onChangeText={setCity} />
-          <Text style={styles.label}>Country</Text>
+          <View style={styles.current}>
+            <MapPin size={20} color={colors.green} />
+            <View style={styles.flex}>
+              <Text style={styles.rowTitle}>
+                {settings.city}
+                {settings.country ? `, ${settings.country}` : ''}
+              </Text>
+              <Text style={styles.rowSub}>{source}</Text>
+            </View>
+          </View>
+          <Pressable style={styles.gpsBtn} onPress={useGps} disabled={locating}>
+            {locating ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <>
+                <LocateFixed size={18} color={colors.white} />
+                <Text style={styles.btnText}>Use my current location</Text>
+              </>
+            )}
+          </Pressable>
+          {locError && <Text style={styles.error}>{locError}</Text>}
+
+          <Text style={styles.or}>or enter a city</Text>
           <TextInput
             style={styles.input}
+            placeholder="City (e.g. London)"
+            placeholderTextColor={colors.muted}
+            value={city}
+            onChangeText={setCity}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Country (e.g. United Kingdom)"
+            placeholderTextColor={colors.muted}
             value={country}
             onChangeText={setCountry}
           />
           <Pressable
-            disabled={!dirty || !city.trim() || !country.trim()}
+            disabled={!city.trim() || !country.trim()}
             style={[
               styles.save,
-              (!dirty || !city.trim()) && styles.saveDisabled,
+              (!city.trim() || !country.trim()) && styles.disabled,
             ]}
-            onPress={() =>
-              update({ city: city.trim(), country: country.trim() })
-            }
+            onPress={saveManual}
           >
             <Check size={16} color={colors.white} />
-            <Text style={styles.saveText}>Save location</Text>
+            <Text style={styles.btnText}>Save city</Text>
           </Pressable>
+        </View>
+
+        <Text style={styles.section}>Asr time</Text>
+        <View style={styles.card}>
+          <View style={styles.segment}>
+            {ASR.map(a => (
+              <Pressable
+                key={a.key}
+                onPress={() => update({ asr: a.key })}
+                style={[styles.segItem, settings.asr === a.key && styles.segOn]}
+              >
+                <Text
+                  style={[
+                    styles.segText,
+                    settings.asr === a.key && styles.segTextOn,
+                  ]}
+                >
+                  {a.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.rowSub}>
+            Auto uses {autoAsr} for your country. Hanafi is common in Pakistan,
+            India, Bangladesh and Turkey; Standard (Shafi'i, Maliki, Hanbali)
+            elsewhere. The Fajr/Isha calculation method is chosen automatically
+            for your location.
+          </Text>
         </View>
 
         <Text style={styles.section}>Translation</Text>
@@ -58,7 +151,9 @@ export default function SettingsScreen() {
           <View style={styles.switchRow}>
             <View style={styles.flex}>
               <Text style={styles.rowTitle}>English</Text>
-              <Text style={styles.rowSub}>Sahih International</Text>
+              <Text style={styles.rowSub}>
+                Sahih International · Muhsin Khan (Hadith)
+              </Text>
             </View>
             <Switch
               value={settings.showEnglish}
@@ -88,8 +183,10 @@ export default function SettingsScreen() {
           <Text style={styles.appName}>Noor ul Quran</Text>
           <Text style={styles.appTag}>Read · Listen · Reflect</Text>
           <Text style={styles.credits}>
-            Quran text, translations and recitation: alquran.cloud. Prayer
-            times: aladhan.com.
+            Quran text, translations and recitation: alquran.cloud · 16-line
+            layout: Quranic Universal Library (Tarteel) · Prayer times:
+            aladhan.com · Duas: Hisn al-Muslim (hisnmuslim.com) · Hadith:
+            fawazahmed0/hadith-api · Location names: BigDataCloud
           </Text>
         </View>
       </ScrollView>
@@ -113,15 +210,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
+    gap: 10,
   },
-  label: { fontSize: 12, color: colors.muted, marginBottom: 4 },
+  current: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  gpsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.green,
+    borderRadius: radius.sm,
+    paddingVertical: 12,
+    minHeight: 44,
+  },
+  error: { color: colors.danger, fontSize: 12 },
+  or: { textAlign: 'center', color: colors.muted, fontSize: 12 },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.sm,
     padding: 10,
     color: colors.text,
-    marginBottom: 10,
     backgroundColor: colors.cream,
   },
   save: {
@@ -129,24 +238,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.green,
+    backgroundColor: colors.sage,
     borderRadius: radius.sm,
     paddingVertical: 11,
   },
-  saveDisabled: { opacity: 0.4 },
-  saveText: { color: colors.white, fontWeight: '700' },
+  disabled: { opacity: 0.4 },
+  btnText: { color: colors.white, fontWeight: '700' },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.cream,
+    borderRadius: radius.sm,
+    padding: 3,
+  },
+  segItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  segOn: { backgroundColor: colors.green },
+  segText: { fontWeight: '700', color: colors.text },
+  segTextOn: { color: colors.white },
   switchRow: { flexDirection: 'row', alignItems: 'center' },
   rowTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
-  rowSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  divider: { height: 1, backgroundColor: colors.border, marginVertical: 12 },
+  rowSub: { fontSize: 12, color: colors.muted, marginTop: 2, lineHeight: 17 },
+  divider: { height: 1, backgroundColor: colors.border },
   about: { alignItems: 'center', marginTop: 16, gap: 4 },
   icon: { width: 84, height: 84, borderRadius: 20, marginBottom: 6 },
   appName: { fontSize: 20, fontWeight: '800', color: colors.green },
   appTag: { color: colors.gold, fontWeight: '600' },
   credits: {
     color: colors.muted,
-    fontSize: 12,
+    fontSize: 11,
     textAlign: 'center',
     marginTop: 8,
+    lineHeight: 16,
   },
 });

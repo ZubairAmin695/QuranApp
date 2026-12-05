@@ -4,12 +4,20 @@ export type RootStackParamList = {
   Reader: { surah: number; title: string; ayah?: number };
   Search: undefined;
   Bookmarks: undefined;
+  Mushaf: { page?: number } | undefined;
+  Ramadan: undefined;
+  Tasbih: undefined;
+  Duas: undefined;
+  DuaCategory: { key: string };
+  DuaChapter: { id: number };
+  Hadith: undefined;
+  HadithBook: { book: number; title: string };
 };
 
 export type TabParamList = {
   Home: undefined;
   Prayers: undefined;
   Quran: undefined;
-  Tasbih: undefined;
+  Qibla: undefined;
   Settings: undefined;
 };

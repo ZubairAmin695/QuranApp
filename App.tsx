@@ -1,7 +1,8 @@
 /**
  * Noor ul Quran — React Native CLI
  * Data: api.alquran.cloud (Uthmani text, Sahih International, Jalandhry Urdu,
- * Mishary Alafasy audio) and api.aladhan.com (prayer times).
+ * Mishary Alafasy audio), api.aladhan.com (prayer times), hisnmuslim.com
+ * (duas), fawazahmed0/hadith-api (Sahih al-Bukhari) and QUL (16-line mushaf).
  */
 import React, { useCallback, useState } from 'react';
 import { StatusBar } from 'react-native';
@@ -23,6 +24,14 @@ import SurahListScreen from './src/screens/SurahListScreen';
 import ReaderScreen from './src/screens/ReaderScreen';
 import SearchScreen from './src/screens/SearchScreen';
 import BookmarksScreen from './src/screens/BookmarksScreen';
+import MushafScreen from './src/screens/MushafScreen';
+import QiblaScreen from './src/screens/QiblaScreen';
+import RamadanScreen from './src/screens/RamadanScreen';
+import DuasScreen from './src/screens/DuasScreen';
+import DuaCategoryScreen from './src/screens/DuaCategoryScreen';
+import DuaChapterScreen from './src/screens/DuaChapterScreen';
+import HadithScreen from './src/screens/HadithScreen';
+import HadithBookScreen from './src/screens/HadithBookScreen';
 import { colors } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -48,7 +57,7 @@ function Tabs() {
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Prayers" component={PrayerTimesScreen} />
       <Tab.Screen name="Quran" component={QuranFormatsScreen} />
-      <Tab.Screen name="Tasbih" component={TasbihScreen} />
+      <Tab.Screen name="Qibla" component={QiblaScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
@@ -70,6 +79,14 @@ export default function App() {
               <Stack.Screen name="Reader" component={ReaderScreen} />
               <Stack.Screen name="Search" component={SearchScreen} />
               <Stack.Screen name="Bookmarks" component={BookmarksScreen} />
+              <Stack.Screen name="Mushaf" component={MushafScreen} />
+              <Stack.Screen name="Tasbih" component={TasbihScreen} />
+              <Stack.Screen name="Ramadan" component={RamadanScreen} />
+              <Stack.Screen name="Duas" component={DuasScreen} />
+              <Stack.Screen name="DuaCategory" component={DuaCategoryScreen} />
+              <Stack.Screen name="DuaChapter" component={DuaChapterScreen} />
+              <Stack.Screen name="Hadith" component={HadithScreen} />
+              <Stack.Screen name="HadithBook" component={HadithBookScreen} />
             </Stack.Navigator>
           </NavigationContainer>
         </BookmarksProvider>

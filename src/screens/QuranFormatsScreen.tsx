@@ -45,7 +45,7 @@ export default function QuranFormatsScreen() {
           />
         </View>
 
-        <View style={styles.format}>
+        <Pressable style={styles.format} onPress={() => nav.navigate('Mushaf')}>
           <View style={styles.badgeBox}>
             <Image
               source={require('../../assets/images/emblem.png')}
@@ -62,9 +62,9 @@ export default function QuranFormatsScreen() {
             </Text>
           </View>
           <View style={styles.soon}>
-            <Text style={styles.soonText}>Coming{'\n'}soon</Text>
+            <Text style={styles.soonText}>Open</Text>
           </View>
-        </View>
+        </Pressable>
 
         <View style={styles.about}>
           <Info size={20} color={colors.gold} />

@@ -85,8 +85,9 @@ export default function PrayerTimesScreen() {
             onPress={() => nav.navigate('Settings' as never)}
           >
             <MapPin size={14} color={colors.goldLight} />
-            <Text style={styles.locText}>
-              {settings.city.toUpperCase()}, {settings.country.toUpperCase()}
+            <Text style={styles.locText} numberOfLines={1}>
+              {settings.city.toUpperCase()}
+              {settings.country ? `, ${settings.country.toUpperCase()}` : ''}
             </Text>
           </Pressable>
           <Text style={styles.greg}>{day.gregorian}</Text>
@@ -135,7 +136,8 @@ export default function PrayerTimesScreen() {
           );
         })}
         <Text style={styles.note}>
-          Karachi method, Hanafi Asr. Change your city in Settings.
+          {day.method ? `${day.method}. ` : ''}Change location or Asr method in
+          Settings.
         </Text>
       </ScrollView>
     </View>

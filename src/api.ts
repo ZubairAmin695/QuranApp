@@ -53,8 +53,15 @@ export type PrayerName = (typeof PRAYERS)[number];
 
 export type PrayerDay = {
   timings: Record<PrayerName, string>; // "HH:mm" 24h, local time of the city
-  hijri: { day: string; monthEn: string; monthAr: string; year: string };
+  hijri: {
+    day: string;
+    month: number;
+    monthEn: string;
+    monthAr: string;
+    year: string;
+  };
   gregorian: string;
+  method: string; // calculation authority chosen for this location
 };
 
 async function getJson<T>(url: string): Promise<T> {
@@ -93,7 +100,8 @@ export function fetchSurahList(): Promise<SurahMeta[]> {
 function stripBismillah(text: string) {
   const words = text.replace(/^\uFEFF/, '').split(' ');
   // compare base letters only: diacritic order varies between surahs
-  const bare = (w: string) => w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
+  const bare = (w: string) =>
+    w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
   return words.length > 4 && bare(words[3]) === 'ٱلرحيم'
     ? words.slice(4).join(' ')
     : text;
@@ -172,21 +180,49 @@ export async function searchQuran(query: string): Promise<SearchMatch[]> {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Prayer times: University of Islamic Sciences, Karachi method + Hanafi Asr. */
+export type PrayerPlace = {
+  city: string;
+  country: string;
+  lat: number | null;
+  lng: number | null;
+  hanafi: boolean;
+};
+
+/**
+ * Aladhan query for a place: coordinates when known, otherwise city/country.
+ * No `method` is sent, so Aladhan picks the authority closest to the location
+ * (e.g. Karachi for Pakistan, ISNA for North America, MWL for Europe).
+ */
+function placeQuery(p: PrayerPlace) {
+  const school = `school=${p.hanafi ? 1 : 0}`;
+  return p.lat != null && p.lng != null
+    ? `latitude=${p.lat}&longitude=${p.lng}&${school}`
+    : `city=${encodeURIComponent(p.city)}&country=${encodeURIComponent(
+        p.country,
+      )}&${school}`;
+}
+
+function placeKey(p: PrayerPlace) {
+  const where =
+    p.lat != null && p.lng != null
+      ? `${p.lat.toFixed(2)},${p.lng.toFixed(2)}`
+      : `${p.city}:${p.country}`;
+  return `${where}:${p.hanafi ? 'h' : 's'}`.toLowerCase();
+}
+
 export function fetchPrayerTimes(
-  city: string,
-  country: string,
+  place: PrayerPlace,
   date = new Date(),
 ): Promise<PrayerDay> {
   const d = `${pad(date.getDate())}-${pad(
     date.getMonth() + 1,
   )}-${date.getFullYear()}`;
-  const key = `cache:prayer:${city}:${country}:${d}`.toLowerCase();
-  return cached(key, async () => {
+  const byCoords = place.lat != null && place.lng != null;
+  return cached(`cache:prayer:v3:${placeKey(place)}:${d}`, async () => {
     const data = await getJson<any>(
-      `${ALADHAN}/timingsByCity/${d}?city=${encodeURIComponent(
-        city,
-      )}&country=${encodeURIComponent(country)}&method=1&school=1`,
+      `${ALADHAN}/${byCoords ? 'timings' : 'timingsByCity'}/${d}?${placeQuery(
+        place,
+      )}`,
     );
     const timings = {} as Record<PrayerName, string>;
     PRAYERS.forEach(p => {
@@ -197,11 +233,96 @@ export function fetchPrayerTimes(
       timings,
       hijri: {
         day: h.day,
+        month: Number(h.month.number),
         monthEn: h.month.en,
         monthAr: h.month.ar,
         year: h.year,
       },
       gregorian: data.date.readable,
+      method: data.meta?.method?.name ?? '',
     };
+  });
+}
+
+export type RamadanDay = {
+  day: number; // 1..30
+  date: Date; // local midnight of the Gregorian date
+  weekday: string;
+  gregorian: string; // DD-MM-YYYY
+  sehri: string; // "HH:mm" (Fajr – stop eating)
+  iftar: string; // "HH:mm" (Maghrib)
+};
+
+/** Ramadan timetable for a Hijri year (calculated; moon sighting may shift it by a day). */
+export function fetchRamadan(
+  place: PrayerPlace,
+  hijriYear: number,
+): Promise<RamadanDay[]> {
+  const byCoords = place.lat != null && place.lng != null;
+  return cached(
+    `cache:ramadan:v2:${placeKey(place)}:${hijriYear}`,
+    async () => {
+      const data = await getJson<any[]>(
+        `${ALADHAN}/${
+          byCoords ? 'hijriCalendar' : 'hijriCalendarByCity'
+        }/${hijriYear}/9?${placeQuery(place)}`,
+      );
+      return data.map(d => {
+        const [dd, mm, yyyy] = d.date.gregorian.date.split('-').map(Number);
+        return {
+          day: Number(d.date.hijri.day),
+          date: new Date(yyyy, mm - 1, dd),
+          weekday: d.date.gregorian.weekday.en,
+          gregorian: d.date.gregorian.date,
+          sehri: String(d.timings.Fajr).slice(0, 5),
+          iftar: String(d.timings.Maghrib).slice(0, 5),
+        };
+      });
+    },
+  ).then(days =>
+    // JSON caching turns Dates into strings; restore them.
+    days.map(d => ({ ...d, date: new Date(d.date) })),
+  );
+}
+
+const HADITH = 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions';
+
+export type Hadith = {
+  number: number;
+  arabic: string;
+  english: string;
+  urdu: string;
+};
+
+/** One book of Sahih al-Bukhari in Arabic, English (Muhsin Khan) and Urdu. */
+export function fetchBukhariBook(book: number): Promise<Hadith[]> {
+  return cached(`cache:bukhari:${book}`, async () => {
+    const load = async (ed: string) => {
+      const res = await fetch(`${HADITH}/${ed}/sections/${book}.min.json`);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      return new Map<number, string>(
+        json.hadiths.map((h: { hadithnumber: number; text: string }) => [
+          h.hadithnumber,
+          h.text,
+        ]),
+      );
+    };
+    const [ar, en, ur] = await Promise.all([
+      load('ara-bukhari'),
+      load('eng-bukhari'),
+      load('urd-bukhari'),
+    ]);
+    return [...ar.keys()]
+      .sort((a, b) => a - b)
+      .map(n => ({
+        number: n,
+        arabic: ar.get(n) ?? '',
+        english: en.get(n) ?? '',
+        urdu: ur.get(n) ?? '',
+      }))
+      .filter(h => h.arabic || h.english || h.urdu);
   });
 }

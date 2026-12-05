@@ -62,6 +62,7 @@ export default function TasbihScreen() {
     <View style={styles.screen}>
       <ScreenHeader
         title="Tasbih"
+        back
         right={
           <Pressable hitSlop={10} onPress={() => setCount(0)}>
             <RotateCcw size={22} color={colors.text} />

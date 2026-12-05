@@ -12,16 +12,19 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlarmClock,
+  BookMarked,
   BookOpen,
   Bookmark,
   ChevronRight,
   CircleDot,
   Clock,
+  HandHeart,
   MapPin,
-  Search,
+  Moon,
 } from 'lucide-react-native';
 import { AyahOfDay, fetchAyahOfDay, PRAYERS } from '../api';
 import type { RootStackParamList } from '../navigation';
+import { detectPlace } from '../location';
 import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
 import {
@@ -38,7 +41,24 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export default function HomeScreen() {
   const nav = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
+  const [locError, setLocError] = useState(false);
+
+  // First launch: find the user's city from the device location.
+  useEffect(() => {
+    if (settings.locationSource !== 'default') {
+      return;
+    }
+    const t = setTimeout(
+      () =>
+        detectPlace().then(
+          place => update({ ...place, locationSource: 'gps' }),
+          () => setLocError(true),
+        ),
+      3500, // after the splash animation
+    );
+    return () => clearTimeout(t);
+  }, [settings.locationSource, update]);
   const { day } = usePrayerTimes();
   const now = useNow(1000);
   const [aotd, setAotd] = useState<AyahOfDay | null>(null);
@@ -58,10 +78,16 @@ export default function HomeScreen() {
 
   const tiles = [
     {
-      label: 'Quran',
-      Icon: BookOpen,
-      tint: '#2F7A5F',
-      onPress: () => nav.navigate('Surahs'),
+      label: 'TASBIH',
+      Icon: CircleDot,
+      tint: '#8A5A2B',
+      onPress: () => nav.navigate('Tasbih'),
+    },
+    {
+      label: 'Hadith',
+      Icon: BookMarked,
+      tint: '#B3412E',
+      onPress: () => nav.navigate('Hadith'),
     },
     {
       label: 'Prayers',
@@ -70,16 +96,10 @@ export default function HomeScreen() {
       onPress: () => nav.navigate('Tabs', { screen: 'Prayers' } as never),
     },
     {
-      label: 'Tasbih',
-      Icon: CircleDot,
-      tint: '#8A5A2B',
-      onPress: () => nav.navigate('Tabs', { screen: 'Tasbih' } as never),
-    },
-    {
-      label: 'Bookmarks',
-      Icon: Bookmark,
-      tint: '#B3412E',
-      onPress: () => nav.navigate('Bookmarks'),
+      label: 'Quran',
+      Icon: BookOpen,
+      tint: '#2F7A5F',
+      onPress: () => nav.navigate('Surahs'),
     },
   ];
 
@@ -91,16 +111,37 @@ export default function HomeScreen() {
     >
       {/* Location header */}
       <View style={styles.header}>
+        <Pressable
+          hitSlop={12}
+          style={styles.headerBtn}
+          onPress={() => nav.navigate('Bookmarks')}
+        >
+          <Bookmark size={22} color={colors.text} />
+        </Pressable>
         <View style={styles.locationRow}>
           <MapPin size={18} color={colors.text} fill={colors.text} />
-          <Text style={styles.location}>
-            {settings.city}, {settings.country}
+          <Text style={styles.location} numberOfLines={1}>
+            {settings.city}
+            {settings.country ? `, ${settings.country}` : ''}
           </Text>
         </View>
         <Text style={styles.hijriSmall}>
           {day ? `${day.hijri.monthEn} ${day.hijri.year} AH` : ' '}
         </Text>
       </View>
+
+      {locError && settings.locationSource === 'default' && (
+        <Pressable
+          style={styles.locBanner}
+          onPress={() => nav.navigate('Tabs', { screen: 'Settings' } as never)}
+        >
+          <MapPin size={18} color={colors.green} />
+          <Text style={styles.locBannerText}>
+            Prayer times are showing for {settings.city}. Tap to allow location
+            or choose your city.
+          </Text>
+        </Pressable>
+      )}
 
       {/* Clock card */}
       <View style={styles.hero}>
@@ -223,34 +264,47 @@ export default function HomeScreen() {
       {/* Feature cards */}
       <View style={styles.cardsRow}>
         <Pressable
-          style={[styles.feature, styles.featureSage]}
-          onPress={() => nav.navigate('Tabs', { screen: 'Quran' } as never)}
+          style={[styles.feature, styles.featureSage, styles.featureTall]}
+          onPress={() => nav.navigate('Ramadan')}
         >
-          <Text style={styles.featureTitleLight}>Quran Formats</Text>
-          <Text style={styles.featureSubLight}>
-            Translation or 16-line Indo-Pak mushaf
-          </Text>
+          <Text style={styles.featureTitleLight}>Ramadan</Text>
+          <Text style={styles.featureSubLight}>Blessings of Ramadan</Text>
           <View style={styles.featurePill}>
             <Text style={styles.featurePillText}>Let's Go</Text>
           </View>
-          <BookOpen
-            size={56}
-            color="rgba(255,255,255,0.25)"
+          <Moon
+            size={70}
+            color="rgba(255,255,255,0.3)"
+            fill="rgba(255,255,255,0.12)"
             style={styles.featureArt}
           />
         </Pressable>
-        <Pressable
-          style={[styles.feature, styles.featureSand]}
-          onPress={() => nav.navigate('Search')}
-        >
-          <Text style={styles.featureTitle}>Search</Text>
-          <Text style={styles.featureSub}>Find any ayah by a word</Text>
-          <Search
-            size={56}
-            color="rgba(14,77,58,0.18)"
-            style={styles.featureArt}
-          />
-        </Pressable>
+        <View style={styles.featureCol}>
+          <Pressable
+            style={[styles.feature, styles.featureSand]}
+            onPress={() => nav.navigate('Duas')}
+          >
+            <Text style={styles.featureTitle}>Masnoon Dua</Text>
+            <Text style={styles.featureSub}>Continue Learning Duas</Text>
+            <HandHeart
+              size={44}
+              color="rgba(14,77,58,0.2)"
+              style={styles.featureArt}
+            />
+          </Pressable>
+          <Pressable
+            style={[styles.feature, styles.featureGreen]}
+            onPress={() => nav.navigate('Mushaf')}
+          >
+            <Text style={styles.featureTitle}>16 Line Quran</Text>
+            <Text style={styles.featureSub}>Indo-Pak mushaf</Text>
+            <BookOpen
+              size={44}
+              color="rgba(14,77,58,0.2)"
+              style={styles.featureArt}
+            />
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );
@@ -261,7 +315,22 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 120, gap: 14 },
   flex: { flex: 1 },
   header: { alignItems: 'center', gap: 2 },
-  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerBtn: { position: 'absolute', right: 0, top: 6 },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: '80%',
+  },
+  locBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.sand,
+    borderRadius: radius.md,
+    padding: 12,
+  },
+  locBannerText: { flex: 1, color: colors.text, fontSize: 13 },
   location: { fontSize: 16, fontWeight: '700', color: colors.text },
   hijriSmall: { fontSize: 13, color: colors.muted },
 
@@ -398,9 +467,12 @@ const styles = StyleSheet.create({
   tileLabel: { fontSize: 12, fontWeight: '700', color: colors.text },
 
   cardsRow: { flexDirection: 'row', gap: 10 },
+  featureCol: { flex: 1, gap: 10 },
+  featureTall: { minHeight: 230 },
+  featureGreen: { backgroundColor: '#CFE3B4' },
   feature: {
     flex: 1,
-    minHeight: 150,
+    minHeight: 110,
     borderRadius: radius.md,
     padding: 14,
     overflow: 'hidden',

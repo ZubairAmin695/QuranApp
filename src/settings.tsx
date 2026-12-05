@@ -13,17 +13,32 @@ export type LastRead = { surah: number; title: string; ayah: number };
 export type Settings = {
   city: string;
   country: string;
+  countryCode: string;
+  /** coordinates of the chosen location; null when only a typed city is known */
+  lat: number | null;
+  lng: number | null;
+  /** 'default' until the user grants location or types a city */
+  locationSource: 'default' | 'gps' | 'manual';
+  /** Asr juristic method: auto = Hanafi in South Asia/Turkey, Standard elsewhere */
+  asr: 'auto' | 'standard' | 'hanafi';
   showEnglish: boolean;
   showUrdu: boolean;
   lastRead: LastRead | null;
+  mushafPage: number;
 };
 
 const DEFAULTS: Settings = {
-  city: 'Rawalpindi',
-  country: 'Pakistan',
+  city: 'Makkah',
+  country: 'Saudi Arabia',
+  countryCode: 'SA',
+  lat: 21.4225,
+  lng: 39.8262,
+  locationSource: 'default',
+  asr: 'auto',
   showEnglish: true,
   showUrdu: true,
   lastRead: null,
+  mushafPage: 1,
 };
 
 const KEY = 'settings';
@@ -34,9 +49,23 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY).then(
-      v => v && setSettings({ ...DEFAULTS, ...JSON.parse(v) }),
-    );
+    AsyncStorage.getItem(KEY).then(v => {
+      if (!v) {
+        return;
+      }
+      const saved = JSON.parse(v);
+      // Settings from before location support only had a typed city: keep it
+      // (by name) but still ask for the device location on next launch.
+      if (saved.city && !saved.locationSource) {
+        Object.assign(saved, {
+          lat: null,
+          lng: null,
+          countryCode: '',
+          locationSource: 'default',
+        });
+      }
+      setSettings({ ...DEFAULTS, ...saved });
+    });
   }, []);
 
   const update = useCallback((patch: Partial<Settings>) => {

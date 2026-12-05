@@ -2,13 +2,13 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Clock, House, CircleDot, Settings } from 'lucide-react-native';
+import { Clock, Compass, House, Settings } from 'lucide-react-native';
 import { colors, shadow } from '../theme';
 
 const ICONS: Record<string, typeof House> = {
   Home: House,
   Prayers: Clock,
-  Tasbih: CircleDot,
+  Qibla: Compass,
   Settings: Settings,
 };
 
