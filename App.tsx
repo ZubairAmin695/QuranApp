@@ -1,16 +1,24 @@
 /**
- * Quran App — React Native CLI
- * Data: api.alquran.cloud (Uthmani text, Sahih International, Mishary Alafasy audio)
+ * Noor ul Quran — React Native CLI
+ * Data: api.alquran.cloud (Uthmani text, Sahih International, Jalandhry Urdu,
+ * Mishary Alafasy audio) and api.aladhan.com (prayer times).
  */
 import React, { useCallback, useState } from 'react';
-import { StatusBar, StyleSheet, Text } from 'react-native';
+import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BookmarksProvider } from './src/bookmarks';
+import { SettingsProvider } from './src/settings';
 import AnimatedSplash from './src/components/AnimatedSplash';
+import TabBar from './src/components/TabBar';
 import type { RootStackParamList, TabParamList } from './src/navigation';
+import HomeScreen from './src/screens/HomeScreen';
+import PrayerTimesScreen from './src/screens/PrayerTimesScreen';
+import QuranFormatsScreen from './src/screens/QuranFormatsScreen';
+import TasbihScreen from './src/screens/TasbihScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 import SurahListScreen from './src/screens/SurahListScreen';
 import ReaderScreen from './src/screens/ReaderScreen';
 import SearchScreen from './src/screens/SearchScreen';
@@ -24,41 +32,24 @@ const theme = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    primary: colors.primary,
-    background: colors.background,
+    primary: colors.green,
+    background: colors.cream,
+    card: colors.cream,
   },
 };
 
-const renderTabIcon = (name: keyof TabParamList, color: string) => (
-  <TabIcon name={name} color={color} />
+const renderTabBar = (props: React.ComponentProps<typeof TabBar>) => (
+  <TabBar {...props} />
 );
-
-const tabIcons: Record<keyof TabParamList, string> = {
-  Surahs: '📖',
-  Search: '🔍',
-  Bookmarks: '★',
-};
-
-function TabIcon({ name, color }: { name: keyof TabParamList; color: string }) {
-  return <Text style={[styles.tabIcon, { color }]}>{tabIcons[name]}</Text>;
-}
 
 function Tabs() {
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerTintColor: colors.primary,
-        tabBarActiveTintColor: colors.primary,
-        tabBarIcon: ({ color }) => renderTabIcon(route.name, color),
-      })}
-    >
-      <Tab.Screen
-        name="Surahs"
-        component={SurahListScreen}
-        options={{ title: 'The Holy Quran', tabBarLabel: 'Quran' }}
-      />
-      <Tab.Screen name="Search" component={SearchScreen} />
-      <Tab.Screen name="Bookmarks" component={BookmarksScreen} />
+    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={renderTabBar}>
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Prayers" component={PrayerTimesScreen} />
+      <Tab.Screen name="Quran" component={QuranFormatsScreen} />
+      <Tab.Screen name="Tasbih" component={TasbihScreen} />
+      <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
 }
@@ -70,21 +61,20 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle={splashVisible ? 'light-content' : 'dark-content'} />
-      <BookmarksProvider>
-        <NavigationContainer theme={theme}>
-          <Stack.Navigator screenOptions={{ headerTintColor: colors.primary }}>
-            <Stack.Screen
-              name="Tabs"
-              component={Tabs}
-              options={{ headerShown: false }}
-            />
-            <Stack.Screen name="Reader" component={ReaderScreen} />
-          </Stack.Navigator>
-        </NavigationContainer>
-      </BookmarksProvider>
+      <SettingsProvider>
+        <BookmarksProvider>
+          <NavigationContainer theme={theme}>
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="Tabs" component={Tabs} />
+              <Stack.Screen name="Surahs" component={SurahListScreen} />
+              <Stack.Screen name="Reader" component={ReaderScreen} />
+              <Stack.Screen name="Search" component={SearchScreen} />
+              <Stack.Screen name="Bookmarks" component={BookmarksScreen} />
+            </Stack.Navigator>
+          </NavigationContainer>
+        </BookmarksProvider>
+      </SettingsProvider>
       {splashVisible && <AnimatedSplash onFinish={hideSplash} />}
     </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({ tabIcon: { fontSize: 18 } });

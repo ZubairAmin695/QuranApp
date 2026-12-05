@@ -10,9 +10,11 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Search } from 'lucide-react-native';
+import ScreenHeader from '../components/ScreenHeader';
 import { searchQuran, SearchMatch } from '../api';
 import type { RootStackParamList } from '../navigation';
-import { colors } from '../theme';
+import { colors, radius } from '../theme';
 
 export default function SearchScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -37,22 +39,28 @@ export default function SearchScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <TextInput
-        style={styles.input}
-        placeholder="Search the translation, e.g. mercy"
-        placeholderTextColor={colors.muted}
-        value={query}
-        onChangeText={setQuery}
-        onSubmitEditing={run}
-        returnKeyType="search"
-        autoCapitalize="none"
-      />
-      {loading && <ActivityIndicator color={colors.primary} />}
+    <View style={styles.screen}>
+      <ScreenHeader title="Search" back />
+      <View style={styles.inputWrap}>
+        <Search size={18} color={colors.muted} />
+        <TextInput
+          style={styles.input}
+          placeholder="Search the translation, e.g. mercy"
+          placeholderTextColor={colors.muted}
+          value={query}
+          onChangeText={setQuery}
+          onSubmitEditing={run}
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoFocus
+        />
+      </View>
+      {loading && <ActivityIndicator color={colors.green} />}
       {error && <Text style={styles.muted}>{error}</Text>}
       {results && !loading && (
         <FlatList
           data={results}
+          contentContainerStyle={styles.list}
           keyExtractor={r => `${r.surah}:${r.ayah}`}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
@@ -82,24 +90,30 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  input: {
-    margin: 12,
-    padding: 12,
-    borderRadius: 10,
+  screen: { flex: 1, backgroundColor: colors.cream },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.sm,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    color: colors.text,
   },
+  input: { flex: 1, paddingVertical: 12, color: colors.text },
   muted: { color: colors.muted, textAlign: 'center', margin: 16 },
-  count: { color: colors.muted, marginHorizontal: 16, marginBottom: 6 },
+  count: { color: colors.muted, marginBottom: 2 },
+  list: { paddingHorizontal: 16, paddingBottom: 40, gap: 10 },
   row: {
     backgroundColor: colors.card,
-    padding: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
   },
-  ref: { color: colors.gold, fontWeight: '700', marginBottom: 4 },
+  ref: { color: colors.gold, fontWeight: '800', marginBottom: 4 },
   text: { color: colors.text, lineHeight: 21 },
 });

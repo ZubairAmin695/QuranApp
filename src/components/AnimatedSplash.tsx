@@ -1,123 +1,80 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { fetchSurahList } from '../api';
 import { colors } from '../theme';
+import LiquidLayer from './LiquidLayer';
 
-const LOGO_SIZE = 160; // must match the native launch screens for a seamless hand-off
-const MIN_DURATION = 2200;
+const EMBLEM = 180; // must match the native launch screens for a seamless hand-off
+const MIN_DURATION = 2600;
 const MAX_WAIT = 4000;
 
 type Props = { onFinish: () => void };
 
 /**
- * Starts exactly where the native launch screen leaves off (green background,
- * centred logo), plays an intro animation, preloads the surah list, then
- * fades out to reveal the app rendered underneath.
+ * Picks up exactly where the native launch screen leaves off (deep green,
+ * centred emblem). A glowing "noor" liquid rises behind the emblem while the
+ * name fades in; then a cream liquid floods the screen and dissolves into the
+ * app, whose background is the same cream.
  */
 export default function AnimatedSplash({ onFinish }: Props) {
-  const logoScale = useRef(new Animated.Value(1)).current;
-  const logoLift = useRef(new Animated.Value(0)).current;
-  const titleIn = useRef(new Animated.Value(0)).current;
-  const subtitleIn = useRef(new Animated.Value(0)).current;
-  const ripple1 = useRef(new Animated.Value(0)).current;
-  const ripple2 = useRef(new Animated.Value(0)).current;
-  const dots = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
-  const exit = useRef(new Animated.Value(0)).current;
+  const { width: W, height: H } = useWindowDimensions();
+  const D = Math.max(W * 2.4, H * 1.25); // liquid "square" size
+  const below = H + D * 0.06; // surface position fully off-screen
+
+  const noor = useRef(new Animated.Value(0)).current;
+  const flood = useRef(new Animated.Value(0)).current;
+  const lift = useRef(new Animated.Value(0)).current;
+  const float = useRef(new Animated.Value(0)).current;
+  const glow = useRef(new Animated.Value(0)).current;
+  const title = useRef(new Animated.Value(0)).current;
+  const subtitle = useRef(new Animated.Value(0)).current;
+  const fadeOut = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     const ease = Easing.out(Easing.cubic);
-
-    // Soft gold ripples expanding from behind the logo, forever.
-    const rippleLoop = (v: Animated.Value, delay: number) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(delay),
-          Animated.timing(v, {
-            toValue: 1,
-            duration: 2000,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
-          }),
-          Animated.timing(v, {
-            toValue: 0,
-            duration: 0,
-            useNativeDriver: true,
-          }),
-        ]),
-      );
-    const ripples = Animated.parallel([
-      rippleLoop(ripple1, 0),
-      rippleLoop(ripple2, 1000),
-    ]);
-
-    const dotsLoop = Animated.loop(
-      Animated.stagger(
-        180,
-        dots.map(d =>
-          Animated.sequence([
-            Animated.timing(d, {
-              toValue: 1,
-              duration: 360,
-              useNativeDriver: true,
-            }),
-            Animated.timing(d, {
-              toValue: 0.3,
-              duration: 360,
-              useNativeDriver: true,
-            }),
-          ]),
-        ),
-      ),
-    );
-
-    const intro = Animated.sequence([
-      // gentle "breath" of the logo
-      Animated.spring(logoScale, {
-        toValue: 1.12,
-        friction: 4,
-        tension: 60,
+    const t = (
+      v: Animated.Value,
+      toValue: number,
+      duration: number,
+      delay = 0,
+      easing = ease,
+    ) =>
+      Animated.timing(v, {
+        toValue,
+        duration,
+        delay,
+        easing,
         useNativeDriver: true,
-      }),
-      Animated.parallel([
-        Animated.timing(logoScale, {
-          toValue: 0.9,
-          duration: 600,
-          easing: ease,
-          useNativeDriver: true,
-        }),
-        Animated.timing(logoLift, {
-          toValue: -70,
-          duration: 600,
-          easing: ease,
-          useNativeDriver: true,
-        }),
-        Animated.timing(titleIn, {
-          toValue: 1,
-          duration: 700,
-          delay: 200,
-          easing: ease,
-          useNativeDriver: true,
-        }),
-        Animated.timing(subtitleIn, {
-          toValue: 1,
-          duration: 700,
-          delay: 450,
-          easing: ease,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]);
+      });
 
-    ripples.start();
-    dotsLoop.start();
+    const floatLoop = Animated.loop(
+      Animated.sequence([
+        t(float, 1, 1400, 0, Easing.inOut(Easing.sin)),
+        t(float, 0, 1400, 0, Easing.inOut(Easing.sin)),
+      ]),
+    );
+    floatLoop.start();
+
+    const intro = Animated.parallel([
+      t(noor, 1, 1800, 0, Easing.out(Easing.quad)),
+      t(glow, 1, 1200, 200),
+      t(lift, 1, 900, 500),
+      t(title, 1, 800, 800),
+      t(subtitle, 1, 800, 1100),
+    ]);
 
     const introDone = new Promise<void>(resolve =>
       intro.start(() => resolve()),
     );
     const minTime = new Promise<void>(resolve =>
-      setTimeout(resolve, MIN_DURATION),
+      setTimeout(() => resolve(), MIN_DURATION),
     );
-    // Warm the cache so the first screen appears already populated.
     const preload = Promise.race([
       fetchSurahList().catch(() => undefined),
       new Promise<void>(resolve => setTimeout(() => resolve(), MAX_WAIT)),
@@ -128,46 +85,25 @@ export default function AnimatedSplash({ onFinish }: Props) {
       if (cancelled) {
         return;
       }
-      Animated.timing(exit, {
-        toValue: 1,
-        duration: 550,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }).start(() => {
-        ripples.stop();
-        dotsLoop.stop();
+      Animated.sequence([
+        t(flood, 1, 1100, 0, Easing.inOut(Easing.cubic)),
+        t(fadeOut, 0, 250, 0, Easing.linear),
+      ]).start(() => {
+        floatLoop.stop();
         onFinish();
       });
     });
 
     return () => {
       cancelled = true;
-      ripples.stop();
-      dotsLoop.stop();
+      floatLoop.stop();
     };
-  }, [
-    dots,
-    exit,
-    logoLift,
-    logoScale,
-    onFinish,
-    ripple1,
-    ripple2,
-    subtitleIn,
-    titleIn,
-  ]);
+  }, [fadeOut, float, flood, glow, lift, noor, onFinish, subtitle, title]);
 
-  const rippleStyle = (v: Animated.Value) => ({
-    opacity: v.interpolate({
-      inputRange: [0, 0.2, 1],
-      outputRange: [0, 0.5, 0],
-    }),
-    transform: [
-      { translateY: logoLift },
-      { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 2.2] }) },
-    ],
-  });
-
+  const emblemY = Animated.add(
+    lift.interpolate({ inputRange: [0, 1], outputRange: [0, -70] }),
+    float.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }),
+  );
   const slideIn = (v: Animated.Value, from: number) => ({
     opacity: v,
     transform: [
@@ -179,52 +115,92 @@ export default function AnimatedSplash({ onFinish }: Props) {
       },
     ],
   });
+  const common = { size: D, screenWidth: W, from: below };
 
   return (
     <Animated.View
       pointerEvents="none"
-      style={[
-        styles.container,
-        {
-          opacity: exit.interpolate({
-            inputRange: [0, 1],
-            outputRange: [1, 0],
-          }),
-          transform: [
-            {
-              scale: exit.interpolate({
-                inputRange: [0, 1],
-                outputRange: [1, 1.15],
-              }),
-            },
-          ],
-        },
-      ]}
+      style={[styles.container, { opacity: fadeOut }]}
     >
+      {/* rising "noor" liquid behind the emblem */}
+      <LiquidLayer
+        {...common}
+        progress={noor}
+        to={H * 0.58}
+        color="#16624A"
+        periodMs={9000}
+      />
+      <LiquidLayer
+        {...common}
+        progress={noor}
+        to={H * 0.64}
+        color="#1F7556"
+        periodMs={6500}
+        reverse
+        opacity={0.9}
+      />
+
       <View style={styles.center}>
-        <Animated.View style={[styles.ripple, rippleStyle(ripple1)]} />
-        <Animated.View style={[styles.ripple, rippleStyle(ripple2)]} />
+        {/* soft halo: stacked translucent rings read as a glow */}
+        {[1.9, 1.55, 1.25].map(k => (
+          <Animated.View
+            key={k}
+            style={[
+              styles.glow,
+              {
+                width: EMBLEM * k,
+                height: EMBLEM * k,
+                borderRadius: (EMBLEM * k) / 2,
+                opacity: glow.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, 0.1],
+                }),
+                transform: [
+                  { translateY: emblemY },
+                  {
+                    scale: glow.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.6, 1],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          />
+        ))}
         <Animated.Image
-          source={require('../../assets/images/logo.png')}
-          style={[
-            styles.logo,
-            { transform: [{ translateY: logoLift }, { scale: logoScale }] },
-          ]}
+          source={require('../../assets/images/emblem.png')}
+          style={[styles.emblem, { transform: [{ translateY: emblemY }] }]}
         />
         <View style={styles.textBlock}>
-          <Animated.Text style={[styles.arabic, slideIn(titleIn, 24)]}>
-            القرآن الكريم
+          <Animated.Text style={[styles.title, slideIn(title, 20)]}>
+            Noor ul Quran
           </Animated.Text>
-          <Animated.Text style={[styles.subtitle, slideIn(subtitleIn, 16)]}>
+          <Animated.Text style={[styles.arabic, slideIn(title, 20)]}>
+            نور القرآن
+          </Animated.Text>
+          <Animated.Text style={[styles.tagline, slideIn(subtitle, 14)]}>
             Read · Listen · Reflect
           </Animated.Text>
         </View>
       </View>
-      <View style={styles.dots}>
-        {dots.map((d, i) => (
-          <Animated.View key={i} style={[styles.dot, { opacity: d }]} />
-        ))}
-      </View>
+
+      {/* cream flood that hands over to the app */}
+      <LiquidLayer
+        {...common}
+        progress={flood}
+        to={-D * 0.12}
+        color={colors.sand}
+        periodMs={5000}
+      />
+      <LiquidLayer
+        {...common}
+        progress={flood}
+        to={-D * 0.08}
+        color={colors.cream}
+        periodMs={7000}
+        reverse
+      />
     </Animated.View>
   );
 }
@@ -232,44 +208,35 @@ export default function AnimatedSplash({ onFinish }: Props) {
 const styles = StyleSheet.create({
   container: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.green,
     zIndex: 10,
+    overflow: 'hidden',
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  logo: { width: LOGO_SIZE, height: LOGO_SIZE },
-  ripple: {
-    position: 'absolute',
-    width: LOGO_SIZE,
-    height: LOGO_SIZE,
-    borderRadius: LOGO_SIZE / 2,
-    borderWidth: 2,
-    borderColor: '#D4AF37',
-  },
+  glow: { position: 'absolute', backgroundColor: colors.goldLight },
+  emblem: { width: EMBLEM, height: EMBLEM },
   textBlock: {
     position: 'absolute',
     top: '50%',
-    marginTop: 30,
+    marginTop: 40,
     alignItems: 'center',
   },
+  title: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: colors.goldLight,
+    letterSpacing: 0.5,
+  },
   arabic: {
-    fontSize: 40,
-    lineHeight: 64,
-    color: '#D4AF37',
-    fontWeight: '600',
+    fontSize: 26,
+    color: colors.white,
+    marginTop: 2,
     writingDirection: 'rtl',
   },
-  subtitle: {
-    marginTop: 4,
-    fontSize: 15,
+  tagline: {
+    marginTop: 10,
+    fontSize: 13,
     letterSpacing: 3,
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.8)',
   },
-  dots: {
-    position: 'absolute',
-    bottom: 70,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    gap: 10,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#D4AF37' },
 });
