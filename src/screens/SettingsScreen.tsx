@@ -325,13 +325,6 @@ export default function SettingsScreen() {
           />
           <Text style={styles.appName}>Noor ul Quran</Text>
           <Text style={styles.appTag}>Read · Listen · Reflect</Text>
-          <Text style={styles.credits}>
-            Quran text, translations and recitation: alquran.cloud · 16-line
-            layout: Quranic Universal Library (Tarteel) · Prayer times:
-            aladhan.com · Duas: Hisn al-Muslim (hisnmuslim.com) · Hadith:
-            fawazahmed0/hadith-api · Location names: BigDataCloud ·
-            Notifications: react-native-notify-kit
-          </Text>
         </View>
       </ScrollView>
     </View>
@@ -446,11 +439,4 @@ const styles = StyleSheet.create({
   icon: { width: 84, height: 84, borderRadius: 20, marginBottom: 6 },
   appName: { fontSize: 20, fontWeight: '800', color: colors.green },
   appTag: { color: colors.gold, fontWeight: '600' },
-  credits: {
-    color: colors.muted,
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 16,
-  },
 });

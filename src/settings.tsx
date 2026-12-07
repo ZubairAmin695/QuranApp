@@ -27,6 +27,10 @@ export type Settings = {
   showUrdu: boolean;
   lastRead: LastRead | null;
   mushafPage: number;
+  /** text size multiplier in the surah/para reader */
+  readerZoom: number;
+  /** zoom of the 16-line mushaf page (1 = whole page fits the screen) */
+  mushafZoom: number;
   /** notification at each prayer time (per prayer) */
   prayerAlerts: Record<AlertPrayer, boolean>;
   /** daily ayah notification and its local time "HH:mm" */
@@ -48,6 +52,8 @@ const DEFAULTS: Settings = {
   showUrdu: true,
   lastRead: null,
   mushafPage: 1,
+  readerZoom: 1,
+  mushafZoom: 1,
   prayerAlerts: {
     Fajr: true,
     Dhuhr: true,

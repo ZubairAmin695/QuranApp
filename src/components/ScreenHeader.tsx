@@ -10,16 +10,25 @@ type Props = {
   back?: boolean;
   right?: React.ReactNode;
   dark?: boolean;
+  /** width of each side area (both sides match so the title stays centred) */
+  sideWidth?: number;
 };
 
-export default function ScreenHeader({ title, back, right, dark }: Props) {
+export default function ScreenHeader({
+  title,
+  back,
+  right,
+  dark,
+  sideWidth,
+}: Props) {
+  const side = sideWidth ? { width: sideWidth } : undefined;
   const nav = useNavigation();
   const insets = useSafeAreaInsets();
   return (
     <View
       style={[styles.wrap, { paddingTop: insets.top + 8 }, dark && styles.dark]}
     >
-      <View style={styles.side}>
+      <View style={[styles.side, side]}>
         {back && (
           <Pressable hitSlop={12} onPress={() => nav.goBack()}>
             <ChevronLeft
@@ -32,7 +41,7 @@ export default function ScreenHeader({ title, back, right, dark }: Props) {
       <Text style={[styles.title, dark && styles.titleDark]} numberOfLines={1}>
         {title}
       </Text>
-      <View style={[styles.side, styles.right]}>{right}</View>
+      <View style={[styles.side, styles.right, side]}>{right}</View>
     </View>
   );
 }
@@ -48,7 +57,7 @@ const styles = StyleSheet.create({
   dark: { backgroundColor: 'transparent' },
   titleDark: { color: colors.goldLight },
   side: { width: 72, flexDirection: 'row' },
-  right: { justifyContent: 'flex-end', gap: 14 },
+  right: { justifyContent: 'flex-end', alignItems: 'center', gap: 10 },
   title: {
     flex: 1,
     textAlign: 'center',

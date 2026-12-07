@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { JUZ, MADANI_START } from './juz';
 
 const QURAN = 'https://api.alquran.cloud/v1';
 const ALADHAN = 'https://api.aladhan.com/v1';
@@ -126,6 +127,68 @@ export function fetchSurah(number: number): Promise<Ayah[]> {
   });
 }
 
+export type JuzAyah = Ayah & {
+  surah: number;
+  surahName: string;
+  surahArabic: string;
+};
+
+type JuzEditionAyah = EditionAyah & {
+  surah: { number: number; englishName: string; name: string };
+};
+
+/** One Madani juz with Arabic, English, Urdu and audio, across its surahs. */
+function fetchMadaniJuz(juz: number): Promise<JuzAyah[]> {
+  return cached(`cache:juz:v1:${juz}`, async () => {
+    const editions = await Promise.all(
+      [ARABIC, ENGLISH, URDU, RECITER].map(ed =>
+        getJson<{ ayahs: JuzEditionAyah[] }>(`${QURAN}/juz/${juz}/${ed}`),
+      ),
+    );
+    const [arabic, english, urdu, audio] = editions.map(e => e.ayahs);
+    return arabic.map((a, i) => ({
+      numberInSurah: a.numberInSurah,
+      arabic:
+        a.numberInSurah === 1 && a.surah.number !== 1
+          ? stripBismillah(a.text)
+          : a.text,
+      english: english[i].text,
+      urdu: urdu[i].text,
+      audio: audio[i].audio ?? '',
+      surah: a.surah.number,
+      surahName: a.surah.englishName,
+      surahArabic: a.surah.name,
+    }));
+  });
+}
+
+const before = (a: [number, number], b: [number, number]) =>
+  a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+
+/**
+ * One para with Indo-Pak boundaries, assembled from the Madani juz that
+ * overlap it (the API only knows the Madani division).
+ */
+export async function fetchPara(n: number): Promise<JuzAyah[]> {
+  const start = JUZ[n - 1].start;
+  const end = n < 30 ? JUZ[n].start : null; // exclusive
+  const parts = MADANI_START.map((s, i) => ({
+    juz: i + 1,
+    from: s,
+    to: i < 29 ? MADANI_START[i + 1] : null,
+  })).filter(
+    m => (!end || before(m.from, end)) && (!m.to || before(start, m.to)),
+  );
+  const lists = await Promise.all(parts.map(m => fetchMadaniJuz(m.juz)));
+  return lists
+    .flat()
+    .filter(
+      a =>
+        !before([a.surah, a.numberInSurah], start) &&
+        (!end || before([a.surah, a.numberInSurah], end)),
+    );
+}
+
 type EditionSingle = {
   text: string;
   numberInSurah: number;
@@ -138,7 +201,7 @@ export const ayahDay = (time = Date.now()) => Math.floor(time / 86400000);
 /** A different ayah each day, the same for everyone on that day. */
 export function fetchAyahOfDay(day = ayahDay()): Promise<AyahOfDay> {
   const n = ((day * 7919) % 6236) + 1;
-  return cached(`cache:aotd:${day}`, async () => {
+  return cached(`cache:aotd:v2:${day}`, async () => {
     const [ar, en, ur] = await getJson<EditionSingle[]>(
       `${QURAN}/ayah/${n}/editions/${ARABIC},${ENGLISH},${URDU}`,
     );
@@ -147,7 +210,11 @@ export function fetchAyahOfDay(day = ayahDay()): Promise<AyahOfDay> {
       surahName: ar.surah.englishName,
       surahArabic: ar.surah.name,
       ayah: ar.numberInSurah,
-      arabic: ar.text,
+      // the reader shows the Bismillah separately; don't glue it to ayah 1
+      arabic:
+        ar.numberInSurah === 1 && ar.surah.number !== 1
+          ? stripBismillah(ar.text)
+          : ar.text,
       english: en.text,
       urdu: ur.text,
     };

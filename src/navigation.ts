@@ -3,7 +3,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Surahs: undefined;
-  Reader: { surah: number; title: string; ayah?: number };
+  Reader: { surah: number; title: string; ayah?: number } | { juz: number };
   Search: undefined;
   Bookmarks: undefined;
   Mushaf: { page?: number } | undefined;

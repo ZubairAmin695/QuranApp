@@ -13,6 +13,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Search } from 'lucide-react-native';
 import ScreenHeader from '../components/ScreenHeader';
 import { fetchSurahList, SurahMeta } from '../api';
+import { JUZ } from '../juz';
 import type { RootStackParamList } from '../navigation';
 import { colors, radius } from '../theme';
 
@@ -21,6 +22,7 @@ export default function SurahListScreen() {
   const [surahs, setSurahs] = useState<SurahMeta[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const [mode, setMode] = useState<'surah' | 'para'>('surah');
 
   const load = () => {
     setError(null);
@@ -53,7 +55,49 @@ export default function SurahListScreen() {
           </Pressable>
         }
       />
-      {error ? (
+      <View style={styles.segment}>
+        {(['surah', 'para'] as const).map(m => (
+          <Pressable
+            key={m}
+            onPress={() => setMode(m)}
+            style={[styles.segItem, mode === m && styles.segOn]}
+          >
+            <Text style={[styles.segText, mode === m && styles.segTextOn]}>
+              {m === 'surah' ? 'Surah' : 'Para · Juz'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {mode === 'para' ? (
+        <FlatList
+          data={JUZ}
+          keyExtractor={j => String(j.n)}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => {
+            const [sn, an] = item.start;
+            const startName = surahs[sn - 1]?.englishName ?? `Surah ${sn}`;
+            return (
+              <Pressable
+                style={styles.row}
+                onPress={() => nav.navigate('Reader', { juz: item.n })}
+              >
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{item.n}</Text>
+                </View>
+                <View style={styles.info}>
+                  <Text style={styles.title}>
+                    Para {item.n} · {item.name}
+                  </Text>
+                  <Text style={styles.sub}>
+                    Starts {startName} {sn}:{an}
+                  </Text>
+                </View>
+                <Text style={styles.arabic}>{item.arabic}</Text>
+              </Pressable>
+            );
+          }}
+        />
+      ) : error ? (
         <View style={styles.center}>
           <Text style={styles.muted}>Could not load surahs: {error}</Text>
           <Pressable style={styles.retry} onPress={load}>
@@ -125,6 +169,23 @@ const styles = StyleSheet.create({
   },
   retryText: { color: colors.white, fontWeight: '700' },
   list: { paddingHorizontal: 16, paddingBottom: 40, gap: 10 },
+  segment: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 10,
+    padding: 3,
+    borderRadius: radius.sm,
+    backgroundColor: '#ECE4D3',
+  },
+  segItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderRadius: 8,
+  },
+  segOn: { backgroundColor: colors.green },
+  segText: { fontWeight: '700', color: colors.text },
+  segTextOn: { color: colors.white },
   filter: {
     padding: 12,
     borderRadius: radius.sm,

@@ -3,7 +3,17 @@
  * Al-Qahtani — Arabic text, transliteration and English translation from the
  * official hisnmuslim.com API, bundled for offline use.
  */
-export type Dua = { ar: string; tr: string; en: string; repeat: number };
+export type Dua = {
+  ar: string;
+  tr: string;
+  en: string;
+  repeat: number;
+  /** recitation file number on hisnmuslim.com */
+  audio: number;
+};
+
+export const duaAudioUrl = (d: Dua) =>
+  `https://www.hisnmuslim.com/audio/ar/${d.audio}.mp3`;
 export type DuaChapter = {
   id: number;
   title: string;

@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -10,10 +16,19 @@ import {
 } from 'react-native';
 import Video from 'react-native-video';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Bookmark, Pause, Play, Square } from 'lucide-react-native';
+import {
+  Bookmark,
+  Pause,
+  Play,
+  RotateCcw,
+  Square,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react-native';
 import ScreenHeader from '../components/ScreenHeader';
-import { Ayah, fetchSurah } from '../api';
+import { fetchPara, fetchSurah, JuzAyah } from '../api';
 import { useBookmarks } from '../bookmarks';
+import { JUZ } from '../juz';
 import type { RootStackParamList } from '../navigation';
 import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
@@ -22,32 +37,104 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Reader'>;
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
+const ZOOM_MIN = 0.8;
+const ZOOM_MAX = 2;
+const ZOOM_STEP = 0.1;
+
+type AyahRow = { type: 'ayah'; key: string; a: JuzAyah };
+type HeadRow = {
+  type: 'head';
+  key: string;
+  surah: number;
+  name: string;
+  arabic: string;
+  /** surah banner (para view) — the surah view shows only the Bismillah */
+  banner: boolean;
+  bismillah: boolean;
+  /** para starts in the middle of this surah */
+  continued: boolean;
+};
+type Row = AyahRow | HeadRow;
+
+/** List rows: ayahs, with a header wherever a surah begins. */
+function buildRows(ayahs: JuzAyah[], banner: boolean): Row[] {
+  const rows: Row[] = [];
+  let prev = 0;
+  for (const a of ayahs) {
+    if (a.surah !== prev) {
+      const starts = a.numberInSurah === 1;
+      const bismillah = starts && a.surah !== 1 && a.surah !== 9;
+      if (banner || bismillah) {
+        rows.push({
+          type: 'head',
+          key: `h${a.surah}`,
+          surah: a.surah,
+          name: a.surahName,
+          arabic: a.surahArabic,
+          banner,
+          bismillah,
+          continued: !starts,
+        });
+      }
+      prev = a.surah;
+    }
+    rows.push({ type: 'ayah', key: `${a.surah}:${a.numberInSurah}`, a });
+  }
+  return rows;
+}
+
 export default function ReaderScreen({ route }: Props) {
-  const { surah, title, ayah: initialAyah } = route.params;
-  const [ayahs, setAyahs] = useState<Ayah[]>([]);
+  const params = route.params;
+  const juz = 'juz' in params ? params.juz : null;
+  const surahNo = 'surah' in params ? params.surah : 0;
+  const surahTitle = 'surah' in params ? params.title : '';
+  const initialAyah = 'surah' in params ? params.ayah : undefined;
+  const juzInfo = juz ? JUZ[juz - 1] : null;
+
+  const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
-  const listRef = useRef<FlatList<Ayah>>(null);
+  const [showZoom, setShowZoom] = useState(false);
+  const listRef = useRef<FlatList<Row>>(null);
   const { isBookmarked, toggle } = useBookmarks();
   const { settings, update } = useSettings();
+  const zoom = settings.readerZoom;
+  const setZoom = (z: number) =>
+    update({
+      readerZoom:
+        Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 10) / 10,
+    });
+  const z = useMemo(() => zoomStyles(zoom), [zoom]);
 
   useEffect(() => {
-    fetchSurah(surah).then(setAyahs, e => setError(String(e.message ?? e)));
-  }, [surah]);
+    const load: Promise<JuzAyah[]> = juz
+      ? fetchPara(juz)
+      : fetchSurah(surahNo).then(list =>
+          list.map(a => ({
+            ...a,
+            surah: surahNo,
+            surahName: surahTitle,
+            surahArabic: '',
+          })),
+        );
+    load.then(
+      list => setRows(buildRows(list, !!juz)),
+      e => setError(String(e.message ?? e)),
+    );
+  }, [juz, surahNo, surahTitle]);
 
   useEffect(() => {
-    if (ayahs.length && initialAyah && initialAyah > 1) {
+    if (rows.length && initialAyah && initialAyah > 1) {
+      const index = rows.findIndex(
+        r => r.type === 'ayah' && r.a.numberInSurah === initialAyah,
+      );
       setTimeout(
-        () =>
-          listRef.current?.scrollToIndex({
-            index: initialAyah - 1,
-            animated: true,
-          }),
+        () => listRef.current?.scrollToIndex({ index, animated: true }),
         300,
       );
     }
-  }, [ayahs, initialAyah]);
+  }, [rows, initialAyah]);
 
   // Remember the first visible ayah as "Last Seen" (debounced).
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,7 +142,9 @@ export default function ReaderScreen({ route }: Props) {
   updateRef.current = update;
   const onViewable = useCallback(
     ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-      const first = viewableItems[0]?.item as Ayah | undefined;
+      const first = viewableItems
+        .map(v => v.item as Row)
+        .find((r): r is AyahRow => r.type === 'ayah')?.a;
       if (!first) {
         return;
       }
@@ -65,12 +154,16 @@ export default function ReaderScreen({ route }: Props) {
       saveTimer.current = setTimeout(
         () =>
           updateRef.current({
-            lastRead: { surah, title, ayah: first.numberInSurah },
+            lastRead: {
+              surah: first.surah,
+              title: first.surahName,
+              ayah: first.numberInSurah,
+            },
           }),
         800,
       );
     },
-    [surah, title],
+    [],
   );
 
   const play = (index: number) => {
@@ -86,10 +179,17 @@ export default function ReaderScreen({ route }: Props) {
       viewPosition: 0.2,
     });
   };
-  const onEnd = () =>
-    playing !== null && playing + 1 < ayahs.length
-      ? play(playing + 1)
-      : setPlaying(null);
+  const onEnd = () => {
+    const next =
+      playing === null
+        ? -1
+        : rows.findIndex((r, i) => i > playing && r.type === 'ayah');
+    if (next >= 0) {
+      play(next);
+    } else {
+      setPlaying(null);
+    }
+  };
   const stop = () => {
     setPlaying(null);
     setPaused(false);
@@ -97,6 +197,13 @@ export default function ReaderScreen({ route }: Props) {
 
   const langToggles = (
     <>
+      <Pressable
+        hitSlop={8}
+        onPress={() => setShowZoom(v => !v)}
+        style={[styles.chip, styles.zoomChip, showZoom && styles.chipOn]}
+      >
+        <ZoomIn size={14} color={showZoom ? colors.white : colors.sage} />
+      </Pressable>
       <Pressable
         hitSlop={8}
         onPress={() => update({ showEnglish: !settings.showEnglish })}
@@ -120,34 +227,80 @@ export default function ReaderScreen({ route }: Props) {
     </>
   );
 
-  const current = playing !== null ? ayahs[playing] : null;
+  const currentRow = playing !== null ? rows[playing] : null;
+  const current = currentRow?.type === 'ayah' ? currentRow.a : null;
+  const title = juzInfo ? `Para ${juzInfo.n}` : `${surahNo}. ${surahTitle}`;
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={`${surah}. ${title}`} back right={langToggles} />
+      <ScreenHeader title={title} back right={langToggles} sideWidth={112} />
+      {showZoom && (
+        <View style={styles.zoomBar}>
+          <Pressable
+            hitSlop={8}
+            style={styles.zoomBtn}
+            disabled={zoom <= ZOOM_MIN}
+            onPress={() => setZoom(zoom - ZOOM_STEP)}
+          >
+            <ZoomOut
+              size={20}
+              color={zoom <= ZOOM_MIN ? colors.border : colors.green}
+            />
+          </Pressable>
+          <Text style={styles.zoomText}>{Math.round(zoom * 100)}%</Text>
+          <Pressable
+            hitSlop={8}
+            style={styles.zoomBtn}
+            disabled={zoom >= ZOOM_MAX}
+            onPress={() => setZoom(zoom + ZOOM_STEP)}
+          >
+            <ZoomIn
+              size={20}
+              color={zoom >= ZOOM_MAX ? colors.border : colors.green}
+            />
+          </Pressable>
+          <Pressable
+            hitSlop={8}
+            style={styles.zoomBtn}
+            disabled={zoom === 1}
+            onPress={() => setZoom(1)}
+          >
+            <RotateCcw
+              size={18}
+              color={zoom === 1 ? colors.border : colors.green}
+            />
+          </Pressable>
+        </View>
+      )}
       {error ? (
         <View style={styles.center}>
-          <Text style={styles.muted}>Could not load surah: {error}</Text>
+          <Text style={styles.muted}>
+            Could not load {juz ? 'para' : 'surah'}: {error}
+          </Text>
         </View>
-      ) : !ayahs.length ? (
+      ) : !rows.length ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.green} size="large" />
         </View>
       ) : (
         <FlatList
           ref={listRef}
-          data={ayahs}
-          keyExtractor={a => String(a.numberInSurah)}
+          data={rows}
+          keyExtractor={r => r.key}
+          extraData={z}
           contentContainerStyle={styles.list}
-          onViewableItemsChanged={onViewable}
-          viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
           ListHeaderComponent={
-            surah !== 1 && surah !== 9 ? (
-              <View style={styles.bismillahCard}>
-                <Text style={styles.bismillah}>{BISMILLAH}</Text>
+            juzInfo ? (
+              <View style={styles.juzCard}>
+                <Text style={styles.juzArabic}>{juzInfo.arabic}</Text>
+                <Text style={styles.juzName}>
+                  Para {juzInfo.n} · {juzInfo.name}
+                </Text>
               </View>
             ) : undefined
           }
+          onViewableItemsChanged={onViewable}
+          viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
           onScrollToIndexFailed={info => {
             // Row not rendered yet: jump near it by average height so it
             // gets rendered, then scroll to it precisely.
@@ -164,14 +317,38 @@ export default function ReaderScreen({ route }: Props) {
               250,
             );
           }}
-          renderItem={({ item, index }) => {
+          renderItem={({ item: row, index }) => {
+            if (row.type === 'head') {
+              return (
+                <View style={styles.bismillahCard}>
+                  {row.banner && (
+                    <View style={styles.banner}>
+                      <Text style={styles.bannerName}>
+                        {row.surah}. {row.name}
+                        {row.continued ? ' (continued)' : ''}
+                      </Text>
+                      <Text style={styles.bannerArabic}>{row.arabic}</Text>
+                    </View>
+                  )}
+                  {row.bismillah && (
+                    <Text style={[styles.bismillah, z.bismillah]}>
+                      {BISMILLAH}
+                    </Text>
+                  )}
+                </View>
+              );
+            }
+            const item = row.a;
             const active = playing === index;
-            const marked = isBookmarked(surah, item.numberInSurah);
+            const marked = isBookmarked(item.surah, item.numberInSurah);
             return (
               <View style={[styles.ayah, active && styles.ayahActive]}>
                 <View style={styles.toolbar}>
                   <View style={styles.numBadge}>
-                    <Text style={styles.numText}>{item.numberInSurah}</Text>
+                    <Text style={styles.numText}>
+                      {juz ? `${item.surah}:` : ''}
+                      {item.numberInSurah}
+                    </Text>
                   </View>
                   <View style={styles.actions}>
                     <Pressable hitSlop={10} onPress={() => play(index)}>
@@ -185,8 +362,8 @@ export default function ReaderScreen({ route }: Props) {
                       hitSlop={10}
                       onPress={() =>
                         toggle({
-                          surah,
-                          surahName: title,
+                          surah: item.surah,
+                          surahName: item.surahName,
                           ayah: item.numberInSurah,
                           text: item.english,
                         })
@@ -200,12 +377,14 @@ export default function ReaderScreen({ route }: Props) {
                     </Pressable>
                   </View>
                 </View>
-                <Text style={styles.arabic}>{item.arabic}</Text>
+                <Text style={[styles.arabic, z.arabic]}>{item.arabic}</Text>
                 {settings.showUrdu && (
-                  <Text style={styles.urdu}>{item.urdu}</Text>
+                  <Text style={[styles.urdu, z.urdu]}>{item.urdu}</Text>
                 )}
                 {settings.showEnglish && (
-                  <Text style={styles.english}>{item.english}</Text>
+                  <Text style={[styles.english, z.english]}>
+                    {item.english}
+                  </Text>
                 )}
               </View>
             );
@@ -226,7 +405,8 @@ export default function ReaderScreen({ route }: Props) {
           />
           <View style={styles.player}>
             <Text style={styles.playerText}>
-              {title} {surah}:{current.numberInSurah} · Mishary Alafasy
+              {current.surahName} {current.surah}:{current.numberInSurah} ·
+              Mishary Alafasy
             </Text>
             <Pressable hitSlop={10} onPress={() => setPaused(p => !p)}>
               {paused ? (
@@ -243,6 +423,16 @@ export default function ReaderScreen({ route }: Props) {
       )}
     </View>
   );
+}
+
+/** Text sizes scaled by the reader zoom. */
+function zoomStyles(k: number) {
+  return StyleSheet.create({
+    arabic: { fontSize: 27 * k, lineHeight: 52 * k },
+    urdu: { fontSize: 18 * k, lineHeight: 34 * k },
+    english: { fontSize: 15 * k, lineHeight: 22 * k },
+    bismillah: { fontSize: 26 * k, lineHeight: 46 * k },
+  });
 }
 
 const styles = StyleSheet.create({
@@ -263,6 +453,41 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   chipOn: { backgroundColor: colors.sage },
+  zoomChip: { paddingVertical: 3, marginRight: 2 },
+  zoomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  zoomBtn: { padding: 6 },
+  zoomText: {
+    minWidth: 52,
+    textAlign: 'center',
+    fontWeight: '800',
+    color: colors.text,
+  },
+  juzCard: {
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.sand,
+    borderWidth: 1,
+    borderColor: colors.sandDark,
+    gap: 4,
+  },
+  juzArabic: { fontSize: 30, color: colors.green },
+  juzName: { fontSize: 14, fontWeight: '700', color: colors.muted },
+  banner: { alignItems: 'center', gap: 2, marginBottom: 4 },
+  bannerName: { color: colors.white, fontWeight: '800', fontSize: 16 },
+  bannerArabic: { color: colors.goldLight, fontSize: 22 },
   chipText: { fontSize: 12, color: colors.sage, fontWeight: '700' },
   chipTextOn: { color: colors.white },
   bismillahCard: {
