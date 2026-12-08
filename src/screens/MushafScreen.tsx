@@ -570,7 +570,7 @@ export default function MushafScreen({ navigation, route }: Props) {
                 ]}
               />
               <Text style={[styles.legendText, { color: TAJWEED[r].color }]}>
-                {TAJWEED[r].label} · {TAJWEED[r].en}
+                {TAJWEED[r].en} {TAJWEED[r].label}
               </Text>
             </View>
           ))}
@@ -743,11 +743,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
+    gap: 10,
   },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendDot: { width: 9, height: 9, borderRadius: 5 },
-  legendText: { fontSize: 12, fontWeight: '700' },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: 11, fontWeight: '700' },
   line: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

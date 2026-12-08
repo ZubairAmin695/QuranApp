@@ -29,6 +29,7 @@ import ScreenHeader from '../components/ScreenHeader';
 import { fetchPara, fetchSurah, JuzAyah } from '../api';
 import { useBookmarks } from '../bookmarks';
 import { JUZ } from '../juz';
+import { MUSHAF_FONT } from '../mushaf';
 import type { RootStackParamList } from '../navigation';
 import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
@@ -377,7 +378,13 @@ export default function ReaderScreen({ route }: Props) {
                     </Pressable>
                   </View>
                 </View>
-                <Text style={[styles.arabic, z.arabic]}>{item.arabic}</Text>
+                <Text style={[styles.arabic, z.arabic]}>
+                  {item.arabic}
+                  {/* numbered ayah-end circle from the mushaf font */}
+                  <Text style={styles.ayahEnd}>
+                    {' ' + String.fromCharCode(0xf500 + item.numberInSurah - 1)}
+                  </Text>
+                </Text>
                 {settings.showUrdu && (
                   <Text style={[styles.urdu, z.urdu]}>{item.urdu}</Text>
                 )}
@@ -530,6 +537,7 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
     color: colors.text,
   },
+  ayahEnd: { fontFamily: MUSHAF_FONT, color: colors.green },
   urdu: {
     fontSize: 18,
     lineHeight: 34,
