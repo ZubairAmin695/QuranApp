@@ -4,11 +4,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Typeface
 import android.text.Layout
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.text.style.ForegroundColorSpan
 import android.view.View
 import com.facebook.react.uimanager.PixelUtil
 import com.facebook.react.views.text.ReactFontManager
@@ -19,8 +16,8 @@ import kotlin.math.ceil
  *
  * React Native's nested <Text> gives every colour piece its own size/font
  * spans, so Android shapes each piece separately and Arabic letters lose
- * their joined and contextual forms. Here the whole word is one run whose
- * pieces differ only in colour, so it is shaped as a whole, as on iOS.
+ * their joined and contextual forms. Here the word is shaped once, as on
+ * iOS, and each tajweed letter is painted over in its colour.
  *
  * The view sits exactly over a transparent RN <Text> of the same word, and
  * places the baseline the way RN's line-height span does.
@@ -31,6 +28,7 @@ class TajweedTextView(context: Context) : View(context) {
   private var spans: List<IntArray> = emptyList() // [start, end, color]
   private var fontSizeDp = 16f
   private var lineHeightDp = 0f
+  private var overhangDp = 0f
   private var baseColor = 0xFF111111.toInt()
   private var fontFamily: String? = null
   private var layout: StaticLayout? = null
@@ -47,6 +45,7 @@ class TajweedTextView(context: Context) : View(context) {
   fun setSpans(value: List<IntArray>) { spans = value; invalidateLayout() }
   fun setFontSize(value: Float) { fontSizeDp = value; invalidateLayout() }
   fun setLineHeight(value: Float) { lineHeightDp = value; invalidate() }
+  fun setOverhang(value: Float) { overhangDp = value; invalidate() }
   fun setBaseColor(value: Int) { baseColor = value; invalidateLayout() }
   fun setFontFamily(value: String?) { fontFamily = value; invalidateLayout() }
 
@@ -60,14 +59,8 @@ class TajweedTextView(context: Context) : View(context) {
     paint.color = baseColor
     paint.typeface =
         fontFamily?.let { ReactFontManager.getInstance().getTypeface(it, Typeface.NORMAL, context.assets) }
-    val s = SpannableString(text)
-    for (sp in spans) {
-      val start = sp[0].coerceIn(0, text.length)
-      val end = sp[1].coerceIn(start, text.length)
-      if (end > start) s.setSpan(ForegroundColorSpan(sp[2]), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
     // one word, never wrapped: lay it out on a very wide line, centre it in onDraw
-    return StaticLayout.Builder.obtain(s, 0, s.length, paint, WIDE)
+    return StaticLayout.Builder.obtain(text, 0, text.length, paint, WIDE)
         .setAlignment(Layout.Alignment.ALIGN_NORMAL)
         .setIncludePad(false)
         .setMaxLines(1)
@@ -89,10 +82,33 @@ class TajweedTextView(context: Context) : View(context) {
           -fm.ascent
         }
     canvas.save()
-    val left = l.getLineLeft(0)
-    val right = l.getLineRight(0)
-    canvas.translate((width - (right - left)) / 2f - left, (baseline - l.getLineBaseline(0)).toFloat())
+    // An Arabic word starts at its right edge; align that edge with the view.
+    // (Centring would push words with trailing waqf marks to the right, as
+    // Android counts the marks in the line width but RN's text box does not.)
+    // The view extends `overhang` past the word's box on every side, so marks
+    // above, below and after the word are not clipped.
+    val o = PixelUtil.toPixelFromDIP(overhangDp)
+    canvas.translate(width - o - l.getLineRight(0), o + baseline - l.getLineBaseline(0))
+    paint.color = baseColor
     l.draw(canvas)
+    // Colour: redraw the same, fully shaped word clipped to each coloured
+    // letter's area. Colour spans would make Android shape the pieces apart
+    // and misplace stacked marks.
+    val top = -l.getLineBaseline(0) - o * 4
+    val bottom = l.height + o * 4
+    for (sp in spans) {
+      val start = sp[0].coerceIn(0, text.length)
+      val end = sp[1].coerceIn(start, text.length)
+      if (end <= start) continue
+      val x1 = l.getPrimaryHorizontal(start)
+      val x2 = if (end >= text.length) l.getLineLeft(0) else l.getPrimaryHorizontal(end)
+      canvas.save()
+      canvas.clipRect(minOf(x1, x2), top, maxOf(x1, x2), bottom)
+      paint.color = sp[2]
+      l.draw(canvas)
+      canvas.restore()
+    }
+    paint.color = baseColor
     canvas.restore()
   }
 

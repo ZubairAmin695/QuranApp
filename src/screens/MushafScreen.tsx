@@ -149,7 +149,7 @@ function Word({
     tajweed && id > 0
       ? tajweedSegments(text, wordAt(id + 1), wordAt(id - 1))
       : null;
-  if (segs && TajweedText) {
+  if (segs && TajweedText && segs.some(sg => sg.rule)) {
     const spans: number[] = [];
     let at = 0;
     for (const sg of segs) {
@@ -172,7 +172,8 @@ function Word({
           {text}
         </Text>
         <TajweedText
-          style={StyleSheet.absoluteFill}
+          style={[styles.overlay, { margin: -style.fontSize }]}
+          overhang={style.fontSize}
           text={text}
           spans={spans}
           fontSize={style.fontSize}
@@ -755,6 +756,7 @@ const styles = StyleSheet.create({
   lineJustified: { justifyContent: 'space-between' },
   lineCentered: { justifyContent: 'center', gap: 6 },
   invisible: { opacity: 0 },
+  overlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
   word: {
     fontFamily: MUSHAF_FONT,
     color: WORD_COLOR,

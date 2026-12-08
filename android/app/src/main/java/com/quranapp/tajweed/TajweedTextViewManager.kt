@@ -33,6 +33,9 @@ class TajweedTextViewManager : SimpleViewManager<TajweedTextView>() {
   @ReactProp(name = "lineHeight", defaultFloat = 0f)
   fun setLineHeight(view: TajweedTextView, value: Float) = view.setLineHeight(value)
 
+  @ReactProp(name = "overhang", defaultFloat = 0f)
+  fun setOverhang(view: TajweedTextView, value: Float) = view.setOverhang(value)
+
   @ReactProp(name = "baseColor", customType = "Color")
   fun setBaseColor(view: TajweedTextView, value: Int?) = view.setBaseColor(value ?: 0xFF111111.toInt())
 

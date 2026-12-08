@@ -16,6 +16,8 @@ const TajweedText =
         spans: number[];
         fontSize: number;
         lineHeight: number;
+        /** how far the view reaches past the word on each side */
+        overhang: number;
         baseColor: ProcessedColorValue | null | undefined;
         fontFamily: string;
         style?: object;
