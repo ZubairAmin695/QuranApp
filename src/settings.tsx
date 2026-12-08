@@ -31,6 +31,8 @@ export type Settings = {
   readerZoom: number;
   /** zoom of the 16-line mushaf page (1 = whole page fits the screen) */
   mushafZoom: number;
+  /** colour-coded tajweed in the 16-line mushaf */
+  mushafTajweed: boolean;
   /** notification at each prayer time (per prayer) */
   prayerAlerts: Record<AlertPrayer, boolean>;
   /** daily ayah notification and its local time "HH:mm" */
@@ -54,6 +56,7 @@ const DEFAULTS: Settings = {
   mushafPage: 1,
   readerZoom: 1,
   mushafZoom: 1,
+  mushafTajweed: true,
   prayerAlerts: {
     Fajr: true,
     Dhuhr: true,

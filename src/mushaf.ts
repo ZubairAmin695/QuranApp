@@ -49,3 +49,37 @@ export function surahArabicName(surah: number) {
 export function surahEnglishName(surah: number) {
   return meta.surahEnglish[surah - 1];
 }
+
+/**
+ * Margin marks per page, from scripts in the data build:
+ *   [line, 0, rukuInSurah, ayahsInRuku, rukuInPara]  ruku end (ع)
+ *   [line, 1 | 2 | 3]                                الربع / النصف / الثلٰثة
+ *   [line, 4, manzil]                                manzil start
+ *   [line, 5]                                        sajda
+ * Ruku, quarter, manzil and sajda positions: Tanzil metadata via alquran.cloud.
+ */
+export type MarginMark = number[];
+const marks: MarginMark[][] = require('./data/mushaf16/marks.json');
+
+export function pageMarks(page: number): Map<number, MarginMark[]> {
+  const byLine = new Map<number, MarginMark[]>();
+  for (const m of marks[page - 1] ?? []) {
+    byLine.set(m[0], [...(byLine.get(m[0]) ?? []), m]);
+  }
+  return byLine;
+}
+
+/** global word id of the first word on a line (for the word after a page) */
+export function wordAt(id: number): string | undefined {
+  return words[id - 1];
+}
+
+const URDU_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+export function urduNumber(n: number) {
+  return String(n).replace(/\d/g, d => URDU_DIGITS[Number(d)]);
+}
+
+/** "سُورَةُ البَقَرَةِ" -> "البَقَرَةِ" */
+export function surahShortArabic(surah: number) {
+  return meta.surahNames[surah - 1].replace(/^سُورَةُ\s+/, '');
+}

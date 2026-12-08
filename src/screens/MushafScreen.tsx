@@ -2,6 +2,7 @@ import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Modal,
+  processColor,
   ScrollView,
   type ScrollViewInstance,
   Pressable,
@@ -16,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   List,
+  Palette,
   RotateCcw,
   X,
   ZoomIn,
@@ -25,14 +27,21 @@ import {
   BASMALLAH_WORDS,
   Line,
   lineWords,
+  MarginMark,
   MUSHAF_FONT,
   pageInfo,
   pageLines,
+  pageMarks,
   surahArabicName,
   surahEnglishName,
+  surahShortArabic,
   surahStartPage,
   TOTAL_PAGES,
+  urduNumber,
+  wordAt,
 } from '../mushaf';
+import { Rule, TAJWEED, tajweedSegments } from '../tajweed';
+import TajweedText from '../components/TajweedText';
 import { JUZ, paraOfPage } from '../juz';
 import type { RootStackParamList } from '../navigation';
 import { useSettings } from '../settings';
@@ -44,92 +53,270 @@ const LINES = 16;
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 2.5;
 const ZOOM_STEP = 0.25;
+/** page header strip and outer margin, in multiples of the font size */
+const HEAD_EM = 1.35;
+const MARGIN_EM = 1.2;
 
 type PageProps = {
   page: number;
   width: number;
   height: number;
   fontSize: number;
+  tajweed: boolean;
 };
+
+const WORD_COLOR = '#111111';
+const QUARTER = ['', 'الربع', 'النصف', 'الثلٰثة'];
+
+/** marks printed in the outer margin beside a line */
+function Margin({
+  marks,
+  width,
+  fontSize,
+}: {
+  marks?: MarginMark[];
+  width: number;
+  fontSize: number;
+}) {
+  const small = { fontSize: fontSize * 0.42, lineHeight: fontSize * 0.46 };
+  return (
+    <View style={[styles.margin, { width }]}>
+      {marks?.map((m, k) => {
+        if (m[1] === 0) {
+          // ruku: number in the surah / ayahs in it / number in the para
+          return (
+            <View key={k} style={styles.ruku}>
+              <Text allowFontScaling={false} style={[styles.rukuNum, small]}>
+                {urduNumber(m[2])}
+              </Text>
+              <View style={styles.rukuMid}>
+                <Text allowFontScaling={false} style={[styles.rukuNum, small]}>
+                  {urduNumber(m[3])}
+                </Text>
+                <Text
+                  allowFontScaling={false}
+                  style={[
+                    styles.rukuAin,
+                    { fontSize: fontSize * 0.8, lineHeight: fontSize * 0.9 },
+                  ]}
+                >
+                  ع
+                </Text>
+              </View>
+              <Text allowFontScaling={false} style={[styles.rukuNum, small]}>
+                {urduNumber(m[4])}
+              </Text>
+            </View>
+          );
+        }
+        const label =
+          m[1] <= 3
+            ? QUARTER[m[1]]
+            : m[1] === 4
+            ? `منزل ${urduNumber(m[2])}`
+            : 'سجدہ';
+        return (
+          <Text
+            key={k}
+            allowFontScaling={false}
+            style={[
+              styles.marginLabel,
+              m[1] === 5 && styles.sajda,
+              { fontSize: fontSize * 0.42, lineHeight: fontSize * 0.7 },
+            ]}
+          >
+            {label}
+          </Text>
+        );
+      })}
+    </View>
+  );
+}
+
+/** one word; with tajweed on, its letters are colour-coded */
+function Word({
+  id,
+  text,
+  tajweed,
+  style,
+}: {
+  id: number;
+  text: string;
+  tajweed: boolean;
+  style: { fontSize: number; lineHeight: number };
+}) {
+  const segs =
+    tajweed && id > 0
+      ? tajweedSegments(text, wordAt(id + 1), wordAt(id - 1))
+      : null;
+  if (segs && TajweedText) {
+    const spans: number[] = [];
+    let at = 0;
+    for (const sg of segs) {
+      if (sg.rule) {
+        spans.push(
+          at,
+          at + sg.t.length,
+          processColor(TAJWEED[sg.rule].color) as number,
+        );
+      }
+      at += sg.t.length;
+    }
+    return (
+      <View>
+        {/* invisible copy that gives the word its size in the line */}
+        <Text
+          allowFontScaling={false}
+          style={[styles.word, style, styles.invisible]}
+        >
+          {text}
+        </Text>
+        <TajweedText
+          style={StyleSheet.absoluteFill}
+          text={text}
+          spans={spans}
+          fontSize={style.fontSize}
+          lineHeight={style.lineHeight}
+          baseColor={processColor(WORD_COLOR)}
+          fontFamily={MUSHAF_FONT}
+        />
+      </View>
+    );
+  }
+  return (
+    <Text allowFontScaling={false} style={[styles.word, style]}>
+      {segs && segs.some(sg => sg.rule)
+        ? segs.map((sg, k) =>
+            sg.rule ? (
+              <Text key={k} style={{ color: TAJWEED[sg.rule].color }}>
+                {sg.t}
+              </Text>
+            ) : (
+              sg.t
+            ),
+          )
+        : text}
+    </Text>
+  );
+}
 
 const MushafPage = memo(function Page({
   page,
   width,
   height,
   fontSize,
+  tajweed,
 }: PageProps) {
   const lines = pageLines(page);
-  const lineH = height / LINES;
+  const marks = useMemo(() => pageMarks(page), [page]);
+  const info = pageInfo(page);
+  const para = paraOfPage(page);
+  const headH = fontSize * HEAD_EM;
+  const marginW = fontSize * MARGIN_EM;
+  const lineH = (height - headH) / LINES;
+  const textW = width - marginW;
+  const headFont = fontSize * 0.6;
+  const headText = [
+    styles.headText,
+    { fontSize: headFont, lineHeight: headFont * 1.6 },
+  ];
   return (
-    <View
-      style={[
-        styles.page,
-        { width, height },
-        lines.length < LINES && styles.pageShort,
-      ]}
-    >
-      {lines.map((line: Line, i) => {
-        if (line[0] === 1) {
-          const withBasmallah = line[2] === 1;
-          return (
-            <View
-              key={i}
-              style={[
-                styles.surahBanner,
-                { height: lineH - 4 },
-                withBasmallah && styles.surahBannerSplit,
-              ]}
-            >
-              <Text
-                allowFontScaling={false}
-                style={[styles.surahBannerText, { fontSize: fontSize * 0.7 }]}
+    <View style={[styles.page, { width, height }]}>
+      <View style={[styles.pageHead, { height: headH }]}>
+        <Text allowFontScaling={false} style={[headText, styles.headSide]}>
+          {JUZ[para - 1].arabic} {urduNumber(para)}
+        </Text>
+        <Text allowFontScaling={false} style={[headText, styles.headPage]}>
+          {urduNumber(page)}
+        </Text>
+        <Text
+          allowFontScaling={false}
+          style={[headText, styles.headSide, styles.headRight]}
+        >
+          {surahShortArabic(info.surah)} {urduNumber(info.surah)}
+        </Text>
+      </View>
+      <View style={[styles.flex, lines.length < LINES && styles.pageShort]}>
+        {lines.map((line: Line, i) => {
+          let content;
+          if (line[0] === 1) {
+            const withBasmallah = line[2] === 1;
+            content = (
+              <View
+                style={[
+                  styles.surahBanner,
+                  { height: lineH - 4 },
+                  withBasmallah && styles.surahBannerSplit,
+                ]}
               >
-                {surahArabicName(line[1])}
-              </Text>
-              {withBasmallah && (
-                <View style={styles.bannerBasmallahRow}>
-                  {BASMALLAH_WORDS.map((w, j) => (
-                    <Text
-                      key={j}
-                      allowFontScaling={false}
-                      style={[
-                        styles.word,
-                        styles.bannerBasmallah,
-                        { fontSize: fontSize * 0.85, lineHeight: lineH },
-                      ]}
-                    >
-                      {w}
-                    </Text>
-                  ))}
-                </View>
-              )}
+                <Text
+                  allowFontScaling={false}
+                  style={[styles.surahBannerText, { fontSize: fontSize * 0.7 }]}
+                >
+                  {surahArabicName(line[1])}
+                </Text>
+                {withBasmallah && (
+                  <View style={styles.bannerBasmallahRow}>
+                    {BASMALLAH_WORDS.map((w, j) => (
+                      <Text
+                        key={j}
+                        allowFontScaling={false}
+                        style={[
+                          styles.word,
+                          styles.bannerBasmallah,
+                          { fontSize: fontSize * 0.85, lineHeight: lineH },
+                        ]}
+                      >
+                        {w}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+              </View>
+            );
+          } else {
+            const ids =
+              line[0] === 2
+                ? [1, 2, 3, 4]
+                : Array.from(
+                    { length: line[3] - line[2] + 1 },
+                    (_, k) => line[2] + k,
+                  );
+            const text =
+              line[0] === 2 ? BASMALLAH_WORDS : lineWords(line[2], line[3]);
+            const centered = line[0] === 2 || line[1] === 1;
+            content = (
+              <View
+                style={[
+                  styles.line,
+                  centered ? styles.lineCentered : styles.lineJustified,
+                ]}
+              >
+                {text.map((w, j) => (
+                  <Word
+                    key={j}
+                    // the Bismillah row is not part of an ayah
+                    id={line[0] === 2 ? 0 : ids[j]}
+                    text={w}
+                    tajweed={tajweed}
+                    style={{ fontSize, lineHeight: lineH * 1.15 }}
+                  />
+                ))}
+              </View>
+            );
+          }
+          return (
+            <View key={i} style={[styles.row, { height: lineH }]}>
+              <Margin
+                marks={marks.get(i)}
+                width={marginW}
+                fontSize={fontSize}
+              />
+              <View style={[styles.rowText, { width: textW }]}>{content}</View>
             </View>
           );
-        }
-        const text =
-          line[0] === 2 ? BASMALLAH_WORDS : lineWords(line[2], line[3]);
-        const centered = line[0] === 2 || line[1] === 1;
-        return (
-          <View
-            key={i}
-            style={[
-              styles.line,
-              { height: lineH },
-              centered ? styles.lineCentered : styles.lineJustified,
-            ]}
-          >
-            {text.map((w, j) => (
-              <Text
-                key={j}
-                allowFontScaling={false}
-                style={[styles.word, { fontSize, lineHeight: lineH * 1.15 }]}
-              >
-                {w}
-              </Text>
-            ))}
-          </View>
-        );
-      })}
+        })}
+      </View>
     </View>
   );
 });
@@ -143,6 +330,7 @@ function ZoomedPage({
   width,
   height,
   fontSize,
+  tajweed,
   zoom,
 }: PageProps & { zoom: number }) {
   const hRef = useRef<ScrollViewInstance>(null);
@@ -178,6 +366,7 @@ function ZoomedPage({
           width={width * zoom}
           height={height * zoom}
           fontSize={fontSize * zoom}
+          tajweed={tajweed}
         />
       </ScrollView>
     </ScrollView>
@@ -194,6 +383,7 @@ export default function MushafScreen({ navigation, route }: Props) {
   const [indexMode, setIndexMode] = useState<'surah' | 'para'>('surah');
   const [showZoom, setShowZoom] = useState(false);
   const zoom = settings.mushafZoom ?? 1;
+  const tajweed = settings.mushafTajweed ?? true;
   const zoomed = zoom > 1;
   const setZoom = (z: number) =>
     update({ mushafZoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) });
@@ -202,6 +392,7 @@ export default function MushafScreen({ navigation, route }: Props) {
   const headerH = 52;
   const footerH = 44;
   const zoomBarH = showZoom ? 52 : 0;
+  const legendH = tajweed ? 26 : 0;
   const frame = 10;
   const pageW = width - frame * 2;
   const pageH =
@@ -210,10 +401,17 @@ export default function MushafScreen({ navigation, route }: Props) {
     insets.bottom -
     headerH -
     zoomBarH -
+    legendH -
     footerH -
     frame * 2;
-  // Fit the longest Taj lines across the page width.
-  const fontSize = Math.min(pageW / 18.6, (pageH / LINES) * 0.6);
+  // Fit the longest Taj line (19.24 em, page 339) beside the margin, and 16
+  // lines plus the header strip into the height.
+  const innerW = pageW - 8;
+  const innerH = pageH - 8;
+  const fontSize = Math.min(
+    innerW / (19.5 + MARGIN_EM),
+    innerH / (LINES / 0.6 + HEAD_EM),
+  );
 
   const info = pageInfo(page);
   const onMomentumEnd = useCallback(
@@ -255,6 +453,14 @@ export default function MushafScreen({ navigation, route }: Props) {
             Para {paraOfPage(page)} · 16 Line Quran
           </Text>
         </View>
+        <Pressable
+          hitSlop={10}
+          onPress={() => update({ mushafTajweed: !tajweed })}
+          style={[styles.zoomToggle, tajweed && styles.zoomToggleOn]}
+          accessibilityLabel="Tajweed colours"
+        >
+          <Palette size={20} color={tajweed ? colors.white : colors.text} />
+        </Pressable>
         <Pressable
           hitSlop={10}
           onPress={() => setShowZoom(v => !v)}
@@ -314,7 +520,7 @@ export default function MushafScreen({ navigation, route }: Props) {
         pagingEnabled
         // when zoomed, swipes pan the page; turn pages with the arrows
         scrollEnabled={!zoomed}
-        extraData={`${zoom}:${page}:${pageH}`}
+        extraData={`${zoom}:${page}:${pageH}:${tajweed}`}
         showsHorizontalScrollIndicator={false}
         initialScrollIndex={startPage - 1}
         getItemLayout={(_, index) => ({
@@ -332,23 +538,43 @@ export default function MushafScreen({ navigation, route }: Props) {
               {zoomed && item === page ? (
                 <ZoomedPage
                   page={item}
-                  width={pageW - 8}
-                  height={pageH - 8}
+                  width={innerW}
+                  height={innerH}
                   fontSize={fontSize}
+                  tajweed={tajweed}
                   zoom={zoom}
                 />
               ) : (
                 <MushafPage
                   page={item}
-                  width={pageW - 8}
-                  height={pageH - 8}
+                  width={innerW}
+                  height={innerH}
                   fontSize={fontSize}
+                  tajweed={tajweed}
                 />
               )}
             </View>
           </View>
         )}
       />
+
+      {tajweed && (
+        <View style={[styles.legend, { height: legendH }]}>
+          {(Object.keys(TAJWEED) as Rule[]).map(r => (
+            <View key={r} style={styles.legendItem}>
+              <View
+                style={[
+                  styles.legendDot,
+                  { backgroundColor: TAJWEED[r].color },
+                ]}
+              />
+              <Text style={[styles.legendText, { color: TAJWEED[r].color }]}>
+                {TAJWEED[r].label} · {TAJWEED[r].en}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       <View style={[styles.footer, { height: footerH }]}>
         {/* right-to-left book: the next page is on the left */}
@@ -483,6 +709,44 @@ const styles = StyleSheet.create({
   },
   page: { justifyContent: 'flex-start' },
   pageShort: { justifyContent: 'center' },
+  pageHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.gold,
+    paddingHorizontal: 6,
+  },
+  headText: { color: colors.green, fontWeight: '700' },
+  headSide: { flex: 1 },
+  headRight: { textAlign: 'right' },
+  headPage: { color: colors.muted, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  rowText: { height: '100%', justifyContent: 'center' },
+  margin: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'visible',
+  },
+  ruku: { alignItems: 'center' },
+  rukuMid: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  rukuAin: { color: colors.green, fontFamily: MUSHAF_FONT },
+  rukuNum: { color: colors.green, fontWeight: '700' },
+  marginLabel: {
+    color: '#9A6B12',
+    fontFamily: MUSHAF_FONT,
+    textAlign: 'center',
+  },
+  sajda: { color: '#B3261E' },
+  legend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+  },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 9, height: 9, borderRadius: 5 },
+  legendText: { fontSize: 12, fontWeight: '700' },
   line: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -490,7 +754,14 @@ const styles = StyleSheet.create({
   },
   lineJustified: { justifyContent: 'space-between' },
   lineCentered: { justifyContent: 'center', gap: 6 },
-  word: { fontFamily: MUSHAF_FONT, color: '#111', textAlign: 'center' },
+  invisible: { opacity: 0 },
+  word: {
+    fontFamily: MUSHAF_FONT,
+    color: WORD_COLOR,
+    textAlign: 'center',
+    // waqf marks sit just past the end of a word; don't clip them
+    overflow: 'visible',
+  },
   surahBanner: {
     marginVertical: 2,
     backgroundColor: colors.green,
