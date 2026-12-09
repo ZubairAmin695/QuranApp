@@ -8,3 +8,7 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# pdfbox-android (used by react-native-html-to-pdf): the JPEG 2000 decoder is
+# an optional extra that is not bundled.
+-dontwarn com.gemalto.jp2.**
