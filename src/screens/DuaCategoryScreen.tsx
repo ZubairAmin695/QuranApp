@@ -30,6 +30,7 @@ export default function DuaCategoryScreen({ route, navigation }: Props) {
             <View style={styles.flex}>
               <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.ar}>{item.titleAr}</Text>
+              <Text style={styles.ur}>{item.titleUr}</Text>
               <Text style={styles.count}>
                 {item.duas.length} dua{item.duas.length > 1 ? 's' : ''}
               </Text>
@@ -67,5 +68,12 @@ const styles = StyleSheet.create({
   numText: { color: colors.white, fontWeight: '800', fontSize: 12 },
   title: { fontWeight: '700', color: colors.text, fontSize: 15 },
   ar: { color: colors.gold, fontSize: 16, textAlign: 'right', marginTop: 4 },
+  ur: {
+    color: colors.green,
+    fontSize: 15,
+    lineHeight: 26,
+    textAlign: 'right',
+    writingDirection: 'rtl',
+  },
   count: { color: colors.muted, fontSize: 12, marginTop: 2 },
 });

@@ -13,12 +13,15 @@ import { Pause, Play, Repeat, Square } from 'lucide-react-native';
 import ScreenHeader from '../components/ScreenHeader';
 import { chapter, duaAudioUrl } from '../duas';
 import type { RootStackParamList } from '../navigation';
+import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DuaChapter'>;
 
 export default function DuaChapterScreen({ route }: Props) {
   const c = chapter(route.params.id);
+  const { settings, update } = useSettings();
+  const showUrdu = settings.showUrdu;
   const [playing, setPlaying] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -48,10 +51,15 @@ export default function DuaChapterScreen({ route }: Props) {
     setPaused(false);
     setLoading(false);
   };
-  const onEnd = () =>
-    playAll && playing !== null && playing + 1 < c.duas.length
-      ? play(playing + 1, true)
-      : stop();
+  /** next dua (after `from`) that has a recitation, for "Play all" */
+  const nextAudio = (from: number) =>
+    c.duas.findIndex((d, i) => i > from && d.audio > 0);
+  const hasAudio = c.duas.filter(d => d.audio > 0).length;
+  const onEnd = () => {
+    const next = playing !== null ? nextAudio(playing) : -1;
+    if (playAll && next >= 0) play(next, true);
+    else stop();
+  };
   const current = playing !== null ? c.duas[playing] : null;
 
   return (
@@ -70,11 +78,24 @@ export default function DuaChapterScreen({ route }: Props) {
         ListHeaderComponent={
           <View style={styles.head}>
             <Text style={styles.headAr}>{c.titleAr}</Text>
+            <Text style={styles.headUr}>{c.titleUr}</Text>
             <Text style={styles.headEn}>{c.title}</Text>
-            {c.duas.length > 1 && (
+            <Pressable
+              style={[styles.urToggle, showUrdu && styles.urToggleOn]}
+              onPress={() => update({ showUrdu: !showUrdu })}
+            >
+              <Text
+                style={[styles.urToggleText, showUrdu && styles.urToggleTextOn]}
+              >
+                اردو ترجمہ {showUrdu ? '✓' : ''}
+              </Text>
+            </Pressable>
+            {hasAudio > 1 && (
               <Pressable
                 style={styles.playAll}
-                onPress={() => (playAll && current ? stop() : play(0, true))}
+                onPress={() =>
+                  playAll && current ? stop() : play(nextAudio(-1), true)
+                }
               >
                 {playAll && current ? (
                   <Square size={14} color={colors.green} fill={colors.green} />
@@ -103,33 +124,36 @@ export default function DuaChapterScreen({ route }: Props) {
                       <Text style={styles.repeatText}>{item.repeat}×</Text>
                     </View>
                   )}
-                  <Pressable
-                    hitSlop={10}
-                    style={styles.playBtn}
-                    onPress={() => play(index, false)}
-                    accessibilityLabel={active && !paused ? 'Pause' : 'Play'}
-                  >
-                    {active && loading ? (
-                      <ActivityIndicator size="small" color={colors.white} />
-                    ) : active && !paused ? (
-                      <Pause
-                        size={16}
-                        color={colors.white}
-                        fill={colors.white}
-                      />
-                    ) : (
-                      <Play
-                        size={16}
-                        color={colors.white}
-                        fill={colors.white}
-                      />
-                    )}
-                  </Pressable>
+                  {item.audio > 0 && (
+                    <Pressable
+                      hitSlop={10}
+                      style={styles.playBtn}
+                      onPress={() => play(index, false)}
+                      accessibilityLabel={active && !paused ? 'Pause' : 'Play'}
+                    >
+                      {active && loading ? (
+                        <ActivityIndicator size="small" color={colors.white} />
+                      ) : active && !paused ? (
+                        <Pause
+                          size={16}
+                          color={colors.white}
+                          fill={colors.white}
+                        />
+                      ) : (
+                        <Play
+                          size={16}
+                          color={colors.white}
+                          fill={colors.white}
+                        />
+                      )}
+                    </Pressable>
+                  )}
                 </View>
               </View>
-              <Text style={styles.ar}>{item.ar}</Text>
-              {!!item.tr && <Text style={styles.tr}>{item.tr}</Text>}
-              <Text style={styles.en}>{item.en}</Text>
+              {!!item.ar && <Text style={styles.ar}>{item.ar}</Text>}
+              {!!item.tr && <Text style={styles.tr}>{item.tr.trim()}</Text>}
+              {showUrdu && <Text style={styles.ur}>{item.ur}</Text>}
+              <Text style={styles.en}>{item.en.trim()}</Text>
             </View>
           );
         }}
@@ -279,5 +303,32 @@ const styles = StyleSheet.create({
     marginTop: 10,
     lineHeight: 20,
   },
+  ur: {
+    fontSize: 18,
+    lineHeight: 34,
+    textAlign: 'right',
+    writingDirection: 'rtl',
+    color: colors.green,
+    marginTop: 2,
+  },
   en: { color: colors.muted, marginTop: 8, lineHeight: 21 },
+  headUr: {
+    color: colors.white,
+    fontSize: 18,
+    lineHeight: 30,
+    marginTop: 4,
+    textAlign: 'center',
+    writingDirection: 'rtl',
+  },
+  urToggle: {
+    marginTop: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.goldLight,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  urToggleOn: { backgroundColor: colors.goldLight },
+  urToggleText: { color: colors.goldLight, fontWeight: '700' },
+  urToggleTextOn: { color: colors.green },
 });

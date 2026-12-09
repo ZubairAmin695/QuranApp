@@ -29,14 +29,13 @@ import ScreenHeader from '../components/ScreenHeader';
 import { fetchPara, fetchSurah, JuzAyah } from '../api';
 import { useBookmarks } from '../bookmarks';
 import { JUZ } from '../juz';
-import { MUSHAF_FONT } from '../mushaf';
+import { ayahIndoPak, BASMALLAH_WORDS, MUSHAF_FONT } from '../mushaf';
 import type { RootStackParamList } from '../navigation';
 import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reader'>;
 
-const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
 const ZOOM_MIN = 0.8;
 const ZOOM_MAX = 2;
@@ -332,8 +331,10 @@ export default function ReaderScreen({ route }: Props) {
                     </View>
                   )}
                   {row.bismillah && (
-                    <Text style={[styles.bismillah, z.bismillah]}>
-                      {BISMILLAH}
+                    <Text
+                      style={[styles.bismillah, styles.indoPak, z.bismillah]}
+                    >
+                      {BASMALLAH_WORDS.join(' ')}
                     </Text>
                   )}
                 </View>
@@ -378,13 +379,12 @@ export default function ReaderScreen({ route }: Props) {
                     </Pressable>
                   </View>
                 </View>
-                <Text style={[styles.arabic, z.arabic]}>
-                  {item.arabic}
-                  {/* numbered ayah-end circle from the mushaf font */}
-                  <Text style={styles.ayahEnd}>
-                    {' ' + String.fromCharCode(0xf500 + item.numberInSurah - 1)}
-                  </Text>
-                </Text>
+                <AyahArabic
+                  surah={item.surah}
+                  ayah={item.numberInSurah}
+                  fallback={item.arabic}
+                  style={z.arabic}
+                />
                 {settings.showUrdu && (
                   <Text style={[styles.urdu, z.urdu]}>{item.urdu}</Text>
                 )}
@@ -429,6 +429,33 @@ export default function ReaderScreen({ route }: Props) {
         </>
       )}
     </View>
+  );
+}
+
+/**
+ * An ayah in the same Indo-Pak text and font as the 16-line Quran, ending
+ * with its numbered circle. Falls back to the API's text if the ayah is not
+ * in the local data.
+ */
+function AyahArabic({
+  surah,
+  ayah,
+  fallback,
+  style,
+}: {
+  surah: number;
+  ayah: number;
+  fallback: string;
+  style: object;
+}) {
+  const indo = useMemo(() => ayahIndoPak(surah, ayah), [surah, ayah]);
+  if (!indo) {
+    return <Text style={[styles.arabic, style]}>{fallback}</Text>;
+  }
+  return (
+    <Text style={[styles.arabic, styles.indoPak, style]}>
+      {indo.words.join(' ')} <Text style={styles.ayahEnd}>{indo.end}</Text>
+    </Text>
   );
 }
 
@@ -537,7 +564,8 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
     color: colors.text,
   },
-  ayahEnd: { fontFamily: MUSHAF_FONT, color: colors.green },
+  indoPak: { fontFamily: MUSHAF_FONT },
+  ayahEnd: { color: colors.green },
   urdu: {
     fontSize: 18,
     lineHeight: 34,

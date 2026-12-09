@@ -1,12 +1,17 @@
 /**
  * Hisn al-Muslim (Fortress of the Muslim) by Sa'id bin Ali bin Wahf
  * Al-Qahtani — Arabic text, transliteration and English translation from the
- * official hisnmuslim.com API, bundled for offline use.
+ * official hisnmuslim.com API, bundled for offline use. The Urdu (`ur`) is
+ * the Darussalam translation by Hafiz Salahuddin Yusuf, used with permission;
+ * a few duas not in that edition, and the chapter titles (`titleUr`), use the
+ * app's own Urdu.
  */
 export type Dua = {
   ar: string;
   tr: string;
   en: string;
+  /** Urdu translation (Darussalam, Hafiz Salahuddin Yusuf) */
+  ur: string;
   repeat: number;
   /** recitation file number on hisnmuslim.com */
   audio: number;
@@ -18,6 +23,7 @@ export type DuaChapter = {
   id: number;
   title: string;
   titleAr: string;
+  titleUr: string;
   duas: Dua[];
 };
 export type DuaCategory = {

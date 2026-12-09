@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -23,6 +23,7 @@ import {
   Moon,
 } from 'lucide-react-native';
 import { AyahOfDay, fetchAyahOfDay, PRAYERS } from '../api';
+import { ayahIndoPak, MUSHAF_FONT } from '../mushaf';
 import type { RootStackParamList } from '../navigation';
 import { detectPlace } from '../location';
 import { askNotificationsOnce } from '../notifications';
@@ -71,6 +72,11 @@ export default function HomeScreen() {
   const { day } = usePrayerTimes();
   const now = useNow(1000);
   const [aotd, setAotd] = useState<AyahOfDay | null>(null);
+  // the same Indo-Pak text as the 16-line Quran
+  const aotdIndo = useMemo(
+    () => (aotd ? ayahIndoPak(aotd.surah, aotd.ayah) : null),
+    [aotd],
+  );
 
   useEffect(() => {
     fetchAyahOfDay().then(setAotd, () => undefined);
@@ -225,8 +231,11 @@ export default function HomeScreen() {
         }
       >
         <Text style={styles.ayahLabel}>Ayah of the Day</Text>
-        <Text style={styles.ayahArabic} numberOfLines={3}>
-          {aotd ? aotd.arabic : '…'}
+        <Text
+          style={[styles.ayahArabic, aotdIndo && styles.indoPak]}
+          numberOfLines={3}
+        >
+          {aotdIndo ? aotdIndo.words.join(' ') : aotd ? aotd.arabic : '…'}
         </Text>
         <View style={styles.goldRule} />
         <Text style={styles.ayahRef}>
@@ -403,6 +412,7 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   ayahLabel: { color: colors.goldLight, fontSize: 13, fontWeight: '700' },
+  indoPak: { fontFamily: MUSHAF_FONT },
   ayahArabic: {
     color: colors.white,
     fontSize: 24,

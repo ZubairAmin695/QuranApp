@@ -83,3 +83,74 @@ export function urduNumber(n: number) {
 export function surahShortArabic(surah: number) {
   return meta.surahNames[surah - 1].replace(/^سُورَةُ\s+/, '');
 }
+
+/*
+ * Ayah index over the 16-line text, so the other screens can show the same
+ * verified Indo-Pak text and font instead of the Uthmani text from the API.
+ *
+ * Each ayah ends with a numbered-circle token (U+F500 + n - 1 for ayah n,
+ * with special codes for sajda ayahs). Two private-use tokens are whole
+ * words drawn as one glyph (وَلْیَتَلَطَّفْ 18:19, ثُلُثَیِ 73:20), not ayah ends. The
+ * 16-line Fatiha leaves its bismillah unnumbered; the app counts it as
+ * ayah 1 (Hafs), so Fatiha's circles are renumbered.
+ */
+const ARABIC_LETTER = /[ء-يٱ-ۓ]/;
+const WORD_GLYPHS = new Set([0xf658, 0xf666]);
+/** [surah][ayah] -> [first word id, ayah-end token id] */
+let ayahIndex: [number, number][][] | null = null;
+
+function isPua(t: string) {
+  const c = t.charCodeAt(0);
+  return c >= 0xe000 && c <= 0xf8ff;
+}
+
+function buildAyahIndex() {
+  const index: [number, number][][] = [];
+  let surah = 0;
+  let start = 0;
+  for (const page of pages) {
+    for (const line of page) {
+      if (line[0] === 1) {
+        surah = line[1];
+        index[surah] = [];
+        start = 0;
+      }
+      if (line[0] !== 0) {
+        continue;
+      }
+      for (let id = line[2]; id <= line[3]; id++) {
+        const t = words[id - 1];
+        if (!t || ARABIC_LETTER.test(t) || !isPua(t) || WORD_GLYPHS.has(t.charCodeAt(0))) {
+          if (!start) {
+            start = id;
+          }
+          continue;
+        }
+        index[surah].push([start || id, id]);
+        start = 0;
+      }
+    }
+  }
+  return index;
+}
+
+/**
+ * One ayah in the 16-line Indo-Pak text: its words and its end circle
+ * (with any waqf sign on it). Draw both in MUSHAF_FONT.
+ */
+export function ayahIndoPak(
+  surah: number,
+  ayah: number,
+): { words: string[]; end: string } | null {
+  ayahIndex = ayahIndex ?? buildAyahIndex();
+  const r = ayahIndex[surah]?.[ayah - 1];
+  if (!r) {
+    return null;
+  }
+  const ws = words.slice(r[0] - 1, r[1] - 1);
+  let end = words[r[1] - 1];
+  if (surah === 1) {
+    end = String.fromCharCode(0xf500 + ayah - 1) + end.slice(1);
+  }
+  return { words: ws, end };
+}

@@ -50,6 +50,9 @@ export default function DuasScreen() {
             </Text>
             <View style={styles.rule} />
             <Text style={styles.dayTitle}>“{today.chapter.title}”</Text>
+            <Text style={styles.dayUr} numberOfLines={3}>
+              {today.dua.ur}
+            </Text>
           </View>
           <View style={styles.dayBottom}>
             <View style={styles.flex}>
@@ -92,9 +95,11 @@ export default function DuasScreen() {
             );
           })}
         </View>
-        <Text style={styles.credit}>
-          Source: Hisn al-Muslim (Fortress of the Muslim), hisnmuslim.com
-        </Text>
+        {/* <Text style={styles.credit}>
+          Source: Hisn al-Muslim (Fortress of the Muslim), hisnmuslim.com. Urdu
+          translation: Hafiz Salahuddin Yusuf (Darussalam), used with
+          permission.
+        </Text> */}
       </ScrollView>
     </View>
   );
@@ -123,6 +128,14 @@ const styles = StyleSheet.create({
     height: 2,
     backgroundColor: colors.gold,
     marginVertical: 10,
+  },
+  dayUr: {
+    fontSize: 16,
+    lineHeight: 30,
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    color: colors.goldLight,
+    marginTop: 6,
   },
   dayTitle: {
     color: 'rgba(255,255,255,0.9)',
