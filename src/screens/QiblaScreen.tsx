@@ -20,7 +20,7 @@ import Svg, {
 import { useIsFocused } from '@react-navigation/native';
 import { MapPin, Navigation, Ruler } from 'lucide-react-native';
 import ScreenHeader from '../components/ScreenHeader';
-import { detectPlace } from '../location';
+import { detectPlace, keepKnownName } from '../location';
 import { useSettings } from '../settings';
 import { colors, radius } from '../theme';
 
@@ -149,11 +149,16 @@ export default function QiblaScreen() {
     detectPlace().then(
       place => {
         setLoc(place);
-        update({ ...place, locationSource: 'gps' });
+        update({
+          ...(settings.locationSource === 'gps'
+            ? keepKnownName(place, settings)
+            : place),
+          locationSource: 'gps',
+        });
       },
       e => setError(e.message),
     );
-  }, [update]);
+  }, [update, settings]);
   // Refresh the position once per visit (the saved one is shown meanwhile).
   useEffect(locate, []); // eslint-disable-line react-hooks/exhaustive-deps
 

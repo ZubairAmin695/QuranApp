@@ -71,8 +71,10 @@ export default function QuranFormatsScreen() {
           <View style={styles.flex}>
             <Text style={styles.aboutTitle}>About Quran Formats</Text>
             <Text style={styles.aboutText}>
-              Different layouts suit different reading habits. Surahs you open
-              are saved on your phone, so you can read them offline.
+              Different layouts suit different reading habits. The whole Quran
+              with Urdu and English translation is built into the app, so you
+              can read it without internet. Only recitation audio needs a
+              connection.
             </Text>
           </View>
         </View>

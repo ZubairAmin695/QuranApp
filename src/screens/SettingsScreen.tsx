@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Bell, BellOff, Check, LocateFixed, MapPin } from 'lucide-react-native';
 import ScreenHeader from '../components/ScreenHeader';
-import { defaultHanafi, detectPlace } from '../location';
+import { defaultHanafi, detectPlace, keepKnownName } from '../location';
 import {
   ALERT_PRAYERS,
   getNotificationStatus,
@@ -80,7 +80,14 @@ export default function SettingsScreen() {
     setLocating(true);
     setLocError(null);
     detectPlace()
-      .then(place => update({ ...place, locationSource: 'gps' }))
+      .then(place =>
+        update({
+          ...(settings.locationSource === 'gps'
+            ? keepKnownName(place, settings)
+            : place),
+          locationSource: 'gps',
+        }),
+      )
       .catch(e => setLocError(e.message))
       .finally(() => setLocating(false));
   };

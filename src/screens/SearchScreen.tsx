@@ -45,7 +45,7 @@ export default function SearchScreen() {
         <Search size={18} color={colors.muted} />
         <TextInput
           style={styles.input}
-          placeholder="Search the translation, e.g. mercy"
+          placeholder="Search in English, Urdu or Arabic"
           placeholderTextColor={colors.muted}
           value={query}
           onChangeText={setQuery}

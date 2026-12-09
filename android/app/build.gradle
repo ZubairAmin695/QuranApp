@@ -82,8 +82,14 @@ android {
         applicationId "com.quranapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "1.4"
+        versionCode 6
+        versionName "1.5"
+    }
+    // Quran text/translations and Sahih al-Bukhari, read at runtime (offline)
+    sourceSets {
+        main {
+            assets.srcDirs += ["$rootDir/../assets/offline"]
+        }
     }
     signingConfigs {
         debug {

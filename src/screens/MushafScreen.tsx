@@ -1,4 +1,11 @@
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   FlatList,
   Modal,
@@ -46,6 +53,7 @@ import { JUZ, paraOfPage } from '../juz';
 import type { RootStackParamList } from '../navigation';
 import { useSettings } from '../settings';
 import { colors } from '../theme';
+import { useTracker } from '../tracker';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Mushaf'>;
 const PAGE_NUMBERS = Array.from({ length: TOTAL_PAGES }, (_, i) => i + 1);
@@ -389,6 +397,12 @@ export default function MushafScreen({ navigation, route }: Props) {
   const setZoom = (z: number) =>
     update({ mushafZoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) });
   const listRef = useRef<FlatList<number>>(null);
+  // a page counts towards the khatam after it has been open for a few seconds
+  const { markPage } = useTracker();
+  useEffect(() => {
+    const t = setTimeout(() => markPage(page), 4000);
+    return () => clearTimeout(t);
+  }, [page, markPage]);
 
   const headerH = 52;
   const footerH = 44;

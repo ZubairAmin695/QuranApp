@@ -18,16 +18,20 @@ import {
   ChevronRight,
   CircleDot,
   Clock,
+  Flame,
   HandHeart,
   MapPin,
   Moon,
+  Share2,
 } from 'lucide-react-native';
 import { AyahOfDay, fetchAyahOfDay, PRAYERS } from '../api';
-import { ayahIndoPak, MUSHAF_FONT } from '../mushaf';
+import { ActivityRings } from '../components/Charts';
+import { ayahIndoPak, MUSHAF_FONT, TOTAL_PAGES } from '../mushaf';
 import type { RootStackParamList } from '../navigation';
-import { detectPlace } from '../location';
+import { detectPlace, reverseGeocode, UNNAMED_PLACE } from '../location';
 import { askNotificationsOnce } from '../notifications';
 import { useSettings } from '../settings';
+import { shareText } from '../share';
 import { colors, radius, shadow } from '../theme';
 import {
   currentSlot,
@@ -36,6 +40,14 @@ import {
   to12h,
   useNow,
 } from '../time';
+import {
+  dayKey,
+  pagesCount,
+  prayedCount,
+  streaks,
+  tasbihCount,
+  useTracker,
+} from '../tracker';
 import { usePrayerTimes } from '../usePrayerTimes';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -69,6 +81,20 @@ export default function HomeScreen() {
     );
     return () => clearTimeout(t);
   }, [settings.locationSource, update]);
+  // Located while offline: name the city once there is internet again.
+  const { locationSource, city, lat, lng } = settings;
+  useEffect(() => {
+    if (locationSource !== 'gps' || city !== UNNAMED_PLACE) {
+      return;
+    }
+    if (lat == null || lng == null) {
+      return;
+    }
+    reverseGeocode({ lat, lng }).then(
+      place => place.city !== UNNAMED_PLACE && update(place),
+      () => undefined,
+    );
+  }, [locationSource, city, lat, lng, update]);
   const { day } = usePrayerTimes();
   const now = useNow(1000);
   const [aotd, setAotd] = useState<AyahOfDay | null>(null);
@@ -81,6 +107,19 @@ export default function HomeScreen() {
   useEffect(() => {
     fetchAyahOfDay().then(setAotd, () => undefined);
   }, []);
+
+  const tracker = useTracker();
+  const todayLog = tracker.days[dayKey()];
+  const prayed = prayedCount(todayLog);
+  const pages = pagesCount(todayLog);
+  const tas = tasbihCount(todayLog);
+  const namazStreak = useMemo(
+    () => streaks(tracker.days, d => prayedCount(d) === 5).current,
+    [tracker.days],
+  );
+  const khatamPct = Math.floor(
+    (tracker.khatam.read.length / TOTAL_PAGES) * 100,
+  );
 
   const next = day ? nextPrayer(day, now) : null;
   const slot = day ? currentSlot(day, now) : null;
@@ -230,7 +269,26 @@ export default function HomeScreen() {
           })
         }
       >
-        <Text style={styles.ayahLabel}>Ayah of the Day</Text>
+        <View style={styles.ayahHead}>
+          <Text style={styles.ayahLabel}>Ayah of the Day</Text>
+          {aotd && (
+            <Pressable
+              hitSlop={12}
+              accessibilityLabel="Share ayah"
+              onPress={() =>
+                shareText({
+                  title: 'Ayah of the Day',
+                  arabic: aotd.arabic,
+                  urdu: aotd.urdu,
+                  english: aotd.english,
+                  reference: `Quran ${aotd.surahName} ${aotd.surah}:${aotd.ayah}`,
+                })
+              }
+            >
+              <Share2 size={18} color={colors.goldLight} />
+            </Pressable>
+          )}
+        </View>
         <Text
           style={[styles.ayahArabic, aotdIndo && styles.indoPak]}
           numberOfLines={3}
@@ -266,6 +324,41 @@ export default function HomeScreen() {
           </Pressable>
         </View>
       )}
+
+      {/* Progress */}
+      <Pressable
+        style={styles.progress}
+        onPress={() => nav.navigate('Tracker')}
+      >
+        <ActivityRings
+          size={86}
+          rings={[
+            { progress: prayed / 5, color: '#7FD1A8' },
+            { progress: pages / tracker.goals.pages, color: colors.goldLight },
+            { progress: tas / tracker.goals.tasbih, color: colors.orange },
+          ]}
+        />
+        <View style={styles.flex}>
+          <View style={styles.progressHead}>
+            <Text style={styles.progressTitle}>My Progress</Text>
+            <View style={styles.streakPill}>
+              <Flame size={14} color={colors.orange} fill={colors.orange} />
+              <Text style={styles.streakText}>{namazStreak}</Text>
+            </View>
+          </View>
+          <Text style={styles.progressLine}>
+            <Text style={styles.progressNamaz}>●</Text> Namaz {prayed}/5
+            {'   '}
+            <Text style={styles.progressQuran}>●</Text> Quran {pages} pg
+          </Text>
+          <Text style={styles.progressLine}>
+            <Text style={styles.progressTasbih}>●</Text> Tasbih {tas}/
+            {tracker.goals.tasbih}
+            {'   '}Khatam {khatamPct}%
+          </Text>
+        </View>
+        <ChevronRight size={20} color={colors.goldLight} />
+      </Pressable>
 
       {/* Feature tiles */}
       <View style={styles.tiles}>
@@ -322,6 +415,42 @@ export default function HomeScreen() {
               style={styles.featureArt}
             />
           </Pressable>
+        </View>
+      </View>
+
+      {/* Kalimas, Ayat-e-Kareema, Dua-e-Qunoot */}
+      <View style={styles.essentials}>
+        <Pressable
+          style={styles.essentialsHead}
+          onPress={() => nav.navigate('Essentials')}
+        >
+          <View style={styles.flex}>
+            <Text style={styles.essentialsTitle}>Kalimas & Duas</Text>
+            <Text style={styles.essentialsSub}>
+              Learn, recite and share every day
+            </Text>
+          </View>
+          <ChevronRight size={20} color={colors.goldLight} />
+        </Pressable>
+        <View style={styles.essentialsRow}>
+          {(
+            [
+              ['kalimas', '6 Kalimas', 'چھ کلمے'],
+              ['kareema', 'Ayat-e-Kareema', 'آیتِ کریمہ'],
+              ['qunoot', 'Dua-e-Qunoot', 'دعائے قنوت'],
+            ] as const
+          ).map(([section, en, ur]) => (
+            <Pressable
+              key={section}
+              style={styles.essentialsChip}
+              onPress={() => nav.navigate('Essentials', { section })}
+            >
+              <Text style={styles.essentialsChipUr}>{ur}</Text>
+              <Text style={styles.essentialsChipEn} numberOfLines={1}>
+                {en}
+              </Text>
+            </Pressable>
+          ))}
         </View>
       </View>
     </ScrollView>
@@ -411,6 +540,11 @@ const styles = StyleSheet.create({
     padding: 18,
     ...shadow,
   },
+  ayahHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   ayahLabel: { color: colors.goldLight, fontSize: 13, fontWeight: '700' },
   indoPak: { fontFamily: MUSHAF_FONT },
   ayahArabic: {
@@ -465,6 +599,36 @@ const styles = StyleSheet.create({
   },
   continueText: { color: colors.white, fontWeight: '700', fontSize: 13 },
 
+  progress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: colors.green,
+    borderRadius: radius.lg,
+    padding: 14,
+    ...shadow,
+  },
+  progressHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  progressTitle: { color: colors.white, fontSize: 17, fontWeight: '800' },
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  streakText: { color: colors.white, fontWeight: '800', fontSize: 13 },
+  progressLine: { color: 'rgba(255,255,255,0.88)', fontSize: 12, marginTop: 3 },
+  progressNamaz: { color: '#7FD1A8' },
+  progressQuran: { color: colors.goldLight },
+  progressTasbih: { color: colors.orange },
   tiles: { flexDirection: 'row', gap: 10 },
   tile: {
     flex: 1,
@@ -517,4 +681,30 @@ const styles = StyleSheet.create({
   },
   featurePillText: { color: colors.white, fontSize: 12 },
   featureArt: { position: 'absolute', right: 10, bottom: 10 },
+  essentials: {
+    backgroundColor: colors.green,
+    borderRadius: radius.md,
+    padding: 14,
+    gap: 12,
+  },
+  essentialsHead: { flexDirection: 'row', alignItems: 'center' },
+  essentialsTitle: { fontSize: 18, fontWeight: '800', color: colors.white },
+  essentialsSub: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.8)',
+    marginTop: 2,
+  },
+  essentialsRow: { flexDirection: 'row', gap: 8 },
+  essentialsChip: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(233,207,140,0.4)',
+    borderRadius: radius.sm,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  essentialsChipUr: { color: colors.goldLight, fontSize: 16, lineHeight: 28 },
+  essentialsChipEn: { color: colors.white, fontSize: 11, fontWeight: '700' },
 });

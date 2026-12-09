@@ -8,12 +8,14 @@ export type RootStackParamList = {
   Bookmarks: undefined;
   Mushaf: { page?: number } | undefined;
   Ramadan: undefined;
-  Tasbih: undefined;
+  Tasbih: { dhikr?: string } | undefined;
   Duas: undefined;
   DuaCategory: { key: string };
   DuaChapter: { id: number };
   Hadith: undefined;
   HadithBook: { book: number; title: string };
+  Tracker: { tab?: TrackerTab } | undefined;
+  Essentials: { section?: EssentialsSection } | undefined;
 };
 
 export type TabParamList = {
@@ -23,3 +25,7 @@ export type TabParamList = {
   Qibla: undefined;
   Settings: undefined;
 };
+
+export type TrackerTab = 'today' | 'namaz' | 'quran' | 'tasbih';
+
+export type EssentialsSection = 'kalimas' | 'kareema' | 'qunoot';

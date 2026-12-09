@@ -8,10 +8,12 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Share2 } from 'lucide-react-native';
 import ScreenHeader from '../components/ScreenHeader';
 import { fetchBukhariBook, Hadith } from '../api';
 import type { RootStackParamList } from '../navigation';
 import { useSettings } from '../settings';
+import { shareText } from '../share';
 import { colors, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HadithBook'>;
@@ -81,7 +83,23 @@ export default function HadithBookScreen({ route }: Props) {
             <View style={styles.card}>
               <View style={styles.numRow}>
                 <Text style={styles.num}>Hadith {item.number}</Text>
-                <Text style={styles.ref}>Bukhari {item.number}</Text>
+                <View style={styles.refRow}>
+                  <Text style={styles.ref}>Bukhari {item.number}</Text>
+                  <Pressable
+                    hitSlop={10}
+                    accessibilityLabel="Share hadith"
+                    onPress={() =>
+                      shareText({
+                        arabic: item.arabic,
+                        urdu: item.urdu,
+                        english: item.english,
+                        reference: `Sahih al-Bukhari ${item.number}`,
+                      })
+                    }
+                  >
+                    <Share2 size={18} color={colors.green} />
+                  </Pressable>
+                </View>
               </View>
               {!!item.arabic && <Text style={styles.ar}>{item.arabic}</Text>}
               {settings.showUrdu && !!item.urdu && (
@@ -141,6 +159,7 @@ const styles = StyleSheet.create({
   },
   num: { color: colors.green, fontWeight: '800' },
   ref: { color: colors.gold, fontWeight: '700', fontSize: 12 },
+  refRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   ar: {
     fontSize: 20,
     lineHeight: 38,

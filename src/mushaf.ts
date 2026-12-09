@@ -33,6 +33,22 @@ export function lineWords(first: number, last: number): string[] {
 
 export const BASMALLAH_WORDS = words.slice(0, 4);
 
+/** the 16-line page on which an ayah (or the part of it that starts) lies */
+export function pageOfAyah(surah: number, ayah: number) {
+  let lo = 1;
+  let hi = meta.pageInfo.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi + 1) / 2);
+    const [s, a] = meta.pageInfo[mid - 1];
+    if (s < surah || (s === surah && a <= ayah)) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return lo;
+}
+
 export function pageInfo(page: number) {
   const [surah, ayah, juz] = meta.pageInfo[page - 1];
   return { surah, ayah, juz, surahName: meta.surahEnglish[surah - 1] };

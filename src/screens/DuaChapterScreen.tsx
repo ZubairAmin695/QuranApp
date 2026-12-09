@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import Video from 'react-native-video';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Pause, Play, Repeat, Square } from 'lucide-react-native';
+import { Pause, Play, Repeat, Share2, Square } from 'lucide-react-native';
+import { shareText } from '../share';
 import ScreenHeader from '../components/ScreenHeader';
 import { chapter, duaAudioUrl } from '../duas';
 import type { RootStackParamList } from '../navigation';
@@ -118,6 +119,21 @@ export default function DuaChapterScreen({ route }: Props) {
                   <Text style={styles.numText}>{index + 1}</Text>
                 </View>
                 <View style={styles.topRight}>
+                  <Pressable
+                    hitSlop={10}
+                    accessibilityLabel="Share dua"
+                    onPress={() =>
+                      shareText({
+                        title: c.title,
+                        arabic: item.ar,
+                        urdu: item.ur,
+                        english: item.en,
+                        reference: 'Hisn al-Muslim',
+                      })
+                    }
+                  >
+                    <Share2 size={18} color={colors.green} />
+                  </Pressable>
                   {item.repeat > 1 && (
                     <View style={styles.repeat}>
                       <Repeat size={12} color={colors.green} />

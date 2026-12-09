@@ -6,7 +6,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { fetchSurahList } from '../api';
+import { fetchSurahList, pruneOldCaches } from '../api';
 import { colors } from '../theme';
 import LiquidLayer from './LiquidLayer';
 
@@ -75,6 +75,7 @@ export default function AnimatedSplash({ onFinish }: Props) {
     const minTime = new Promise<void>(resolve =>
       setTimeout(() => resolve(), MIN_DURATION),
     );
+    pruneOldCaches().catch(() => undefined);
     const preload = Promise.race([
       fetchSurahList().catch(() => undefined),
       new Promise<void>(resolve => setTimeout(() => resolve(), MAX_WAIT)),

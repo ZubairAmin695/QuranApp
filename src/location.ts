@@ -94,18 +94,86 @@ function shortCountry(code: string, name: string) {
   return SHORT_NAMES[code?.toUpperCase()] ?? name.replace(/\s*\(the\)$/i, '');
 }
 
+/** Shown until the city name can be looked up (needs internet). */
+export const UNNAMED_PLACE = 'Current location';
+
+/**
+ * The phone's own country from its time zone, for when there is no internet
+ * to look up the city. Only the countries where Auto picks Hanafi Asr matter.
+ */
+const ZONE_COUNTRY: Record<string, [string, string]> = {
+  'Asia/Karachi': ['PK', 'Pakistan'],
+  'Asia/Kolkata': ['IN', 'India'],
+  'Asia/Calcutta': ['IN', 'India'],
+  'Asia/Dhaka': ['BD', 'Bangladesh'],
+  'Asia/Dacca': ['BD', 'Bangladesh'],
+  'Asia/Kabul': ['AF', 'Afghanistan'],
+  'Europe/Istanbul': ['TR', 'Turkey'],
+  'Asia/Istanbul': ['TR', 'Turkey'],
+  'Asia/Kathmandu': ['NP', 'Nepal'],
+  'Asia/Katmandu': ['NP', 'Nepal'],
+  'Asia/Colombo': ['LK', 'Sri Lanka'],
+  'Indian/Maldives': ['MV', 'Maldives'],
+};
+function countryFromTimeZone(): { countryCode: string; country: string } {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const hit = ZONE_COUNTRY[zone];
+    if (hit) {
+      return { countryCode: hit[0], country: hit[1] };
+    }
+  } catch {}
+  return { countryCode: '', country: '' };
+}
+
+/**
+ * A position found offline (no city name) close to the place already saved:
+ * keep the saved city name instead of replacing it with "Current location".
+ */
+export function keepKnownName(
+  fresh: Place,
+  saved: {
+    city: string;
+    country: string;
+    countryCode: string;
+    lat: number | null;
+    lng: number | null;
+  },
+): Place {
+  if (
+    fresh.city !== UNNAMED_PLACE ||
+    saved.city === UNNAMED_PLACE ||
+    saved.lat == null ||
+    saved.lng == null
+  ) {
+    return fresh;
+  }
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const a =
+    Math.sin(rad(fresh.lat - saved.lat) / 2) ** 2 +
+    Math.cos(rad(saved.lat)) *
+      Math.cos(rad(fresh.lat)) *
+      Math.sin(rad(fresh.lng - saved.lng) / 2) ** 2;
+  const km = 12742 * Math.asin(Math.sqrt(a));
+  return km < 30
+    ? {
+        ...fresh,
+        city: saved.city,
+        country: saved.country,
+        countryCode: saved.countryCode,
+      }
+    : fresh;
+}
+
 /** Permission → coordinates → city/country. */
 export async function detectPlace(): Promise<Place> {
   const coords = await getDeviceCoords();
   try {
     return await reverseGeocode(coords);
   } catch {
-    return {
-      ...coords,
-      city: 'Current location',
-      country: '',
-      countryCode: '',
-    };
+    // offline: prayer times only need the coordinates; the city name is
+    // filled in later (see HomeScreen)
+    return { ...coords, city: UNNAMED_PLACE, ...countryFromTimeZone() };
   }
 }
 

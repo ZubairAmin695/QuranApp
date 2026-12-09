@@ -18,6 +18,7 @@ import Video from 'react-native-video';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   Bookmark,
+  Share2,
   Pause,
   Play,
   RotateCcw,
@@ -28,14 +29,20 @@ import {
 import ScreenHeader from '../components/ScreenHeader';
 import { fetchPara, fetchSurah, JuzAyah } from '../api';
 import { useBookmarks } from '../bookmarks';
+import { shareText } from '../share';
 import { JUZ } from '../juz';
-import { ayahIndoPak, BASMALLAH_WORDS, MUSHAF_FONT } from '../mushaf';
+import {
+  ayahIndoPak,
+  BASMALLAH_WORDS,
+  MUSHAF_FONT,
+  pageOfAyah,
+} from '../mushaf';
 import type { RootStackParamList } from '../navigation';
 import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
+import { useTracker } from '../tracker';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reader'>;
-
 
 const ZOOM_MIN = 0.8;
 const ZOOM_MAX = 2;
@@ -94,6 +101,7 @@ export default function ReaderScreen({ route }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
   const [showZoom, setShowZoom] = useState(false);
   const listRef = useRef<FlatList<Row>>(null);
@@ -138,6 +146,10 @@ export default function ReaderScreen({ route }: Props) {
 
   // Remember the first visible ayah as "Last Seen" (debounced).
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { markPage } = useTracker();
+  const markPageRef = useRef(markPage);
+  markPageRef.current = markPage;
   const updateRef = useRef(update);
   updateRef.current = update;
   const onViewable = useCallback(
@@ -162,6 +174,22 @@ export default function ReaderScreen({ route }: Props) {
           }),
         800,
       );
+      // count the page towards the khatam once it has stayed in view a while
+      if (pageTimer.current) {
+        clearTimeout(pageTimer.current);
+      }
+      pageTimer.current = setTimeout(
+        () => markPageRef.current(pageOfAyah(first.surah, first.numberInSurah)),
+        4000,
+      );
+    },
+    [],
+  );
+  useEffect(
+    () => () => {
+      if (pageTimer.current) {
+        clearTimeout(pageTimer.current);
+      }
     },
     [],
   );
@@ -173,6 +201,7 @@ export default function ReaderScreen({ route }: Props) {
     }
     setPlaying(index);
     setPaused(false);
+    setFailed(false);
     listRef.current?.scrollToIndex({
       index,
       animated: true,
@@ -377,6 +406,20 @@ export default function ReaderScreen({ route }: Props) {
                         fill={marked ? colors.gold : 'transparent'}
                       />
                     </Pressable>
+                    <Pressable
+                      hitSlop={10}
+                      accessibilityLabel="Share ayah"
+                      onPress={() =>
+                        shareText({
+                          arabic: item.arabic,
+                          urdu: item.urdu,
+                          english: item.english,
+                          reference: `Quran ${item.surahName} ${item.surah}:${item.numberInSurah}`,
+                        })
+                      }
+                    >
+                      <Share2 size={20} color={colors.green} />
+                    </Pressable>
                   </View>
                 </View>
                 <AyahArabic
@@ -405,7 +448,10 @@ export default function ReaderScreen({ route }: Props) {
             source={{ uri: current.audio }}
             paused={paused}
             onEnd={onEnd}
-            onError={stop}
+            onError={() => {
+              setFailed(true);
+              stop();
+            }}
             playInBackground
             ignoreSilentSwitch="ignore"
             style={styles.hidden}
@@ -427,6 +473,13 @@ export default function ReaderScreen({ route }: Props) {
             </Pressable>
           </View>
         </>
+      )}
+      {failed && !current && (
+        <Pressable style={styles.player} onPress={() => setFailed(false)}>
+          <Text style={styles.playerText}>
+            Could not play the audio. Check your internet connection.
+          </Text>
+        </Pressable>
       )}
     </View>
   );

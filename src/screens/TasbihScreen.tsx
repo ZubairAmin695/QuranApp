@@ -9,8 +9,11 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RotateCcw } from 'lucide-react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import ScreenHeader from '../components/ScreenHeader';
+import type { RootStackParamList } from '../navigation';
 import { colors, radius, shadow } from '../theme';
+import { dayKey, tasbihCount, useTracker } from '../tracker';
 
 const DHIKR = [
   { ar: 'سُبْحَانَ ٱللَّٰهِ', en: 'SubhanAllah' },
@@ -18,33 +21,52 @@ const DHIKR = [
   { ar: 'ٱللَّٰهُ أَكْبَرُ', en: 'Allahu Akbar' },
   { ar: 'لَا إِلَٰهَ إِلَّا ٱللَّٰهُ', en: 'La ilaha illallah' },
   { ar: 'أَسْتَغْفِرُ ٱللَّٰهَ', en: 'Astaghfirullah' },
+  {
+    ar: 'لَا إِلَٰهَ إِلَّا أَنتَ سُبْحَٰنَكَ إِنِّي كُنتُ مِنَ ٱلظَّٰلِمِينَ',
+    en: 'Ayat-e-Kareema',
+  },
 ];
 const TARGETS = [33, 99, 100];
 const KEY = 'tasbih';
 
-export default function TasbihScreen() {
+type Props = NativeStackScreenProps<RootStackParamList, 'Tasbih'>;
+
+export default function TasbihScreen({ route }: Props) {
+  /** a dhikr picked from another screen, e.g. "Count on Tasbih" */
+  const asked = DHIKR.findIndex(x => x.en === route.params?.dhikr);
   const [count, setCount] = useState(0);
   const [dhikr, setDhikr] = useState(0);
   const [target, setTarget] = useState(33);
   const pulse = useRef(new Animated.Value(1)).current;
+  const { addTasbih, days, goals } = useTracker();
+  const today = tasbihCount(days[dayKey()]);
+  const goalPct = Math.min(1, today / goals.tasbih);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY).then(v => {
-      if (v) {
-        const s = JSON.parse(v);
+      const s = v ? JSON.parse(v) : {};
+      if (asked >= 0 && asked !== s.dhikr) {
+        setDhikr(asked);
+        setCount(0);
+      } else {
         setCount(s.count ?? 0);
         setDhikr(s.dhikr ?? 0);
-        setTarget(s.target ?? 33);
       }
+      setTarget(s.target ?? 33);
     });
-  }, []);
+  }, [asked]);
   useEffect(() => {
     AsyncStorage.setItem(KEY, JSON.stringify({ count, dhikr, target }));
   }, [count, dhikr, target]);
 
+  // a ref, so quick taps between renders are all counted
+  const countRef = useRef(count);
+  countRef.current = count;
   const tap = () => {
-    const next = count + 1;
+    const next = countRef.current + 1;
+    countRef.current = next;
     setCount(next);
+    addTasbih(DHIKR[dhikr].en);
     Vibration.vibrate(next % target === 0 ? 300 : 15);
     pulse.setValue(0.94);
     Animated.spring(pulse, {
@@ -93,7 +115,9 @@ export default function TasbihScreen() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.arabic}>{d.ar}</Text>
+          <Text style={[styles.arabic, d.ar.length > 30 && styles.arabicLong]}>
+            {d.ar}
+          </Text>
           <Text style={styles.en}>{d.en}</Text>
         </View>
 
@@ -108,6 +132,19 @@ export default function TasbihScreen() {
           </Animated.View>
           <Text style={styles.hint}>Tap anywhere on the circle</Text>
         </Pressable>
+
+        <View style={styles.goal}>
+          <View style={styles.goalHead}>
+            <Text style={styles.goalText}>Today's goal</Text>
+            <Text style={styles.goalText}>
+              {today} / {goals.tasbih}
+              {today >= goals.tasbih ? '  ✓' : ''}
+            </Text>
+          </View>
+          <View style={styles.goalTrack}>
+            <View style={[styles.goalFill, { width: `${goalPct * 100}%` }]} />
+          </View>
+        </View>
 
         <View style={styles.footer}>
           <Text style={styles.stat}>Rounds: {rounds}</Text>
@@ -168,6 +205,12 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   arabic: { color: colors.goldLight, fontSize: 34, lineHeight: 60 },
+  arabicLong: {
+    fontSize: 24,
+    lineHeight: 46,
+    textAlign: 'center',
+    paddingHorizontal: 12,
+  },
   en: { color: 'rgba(255,255,255,0.85)', marginTop: 2 },
   tapArea: { alignItems: 'center', marginTop: 6 },
   counter: {
@@ -192,6 +235,16 @@ const styles = StyleSheet.create({
   count: { fontSize: 64, fontWeight: '800', color: colors.green },
   of: { color: colors.muted, fontSize: 14 },
   hint: { color: colors.muted, fontSize: 12, marginTop: 10 },
+  goal: { alignSelf: 'stretch', gap: 6 },
+  goalHead: { flexDirection: 'row', justifyContent: 'space-between' },
+  goalText: { color: colors.text, fontWeight: '700', fontSize: 13 },
+  goalTrack: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.sand,
+    overflow: 'hidden',
+  },
+  goalFill: { height: '100%', borderRadius: 5, backgroundColor: colors.gold },
   footer: { flexDirection: 'row', gap: 24 },
   stat: { color: colors.text, fontWeight: '700' },
   targets: { flexDirection: 'row', gap: 10 },
