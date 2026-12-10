@@ -11,6 +11,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Search } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { fetchSurahList, SurahMeta } from '../api';
 import { JUZ } from '../juz';
@@ -47,7 +48,7 @@ export default function SurahListScreen() {
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="Al Quran"
+        title={tr('Al Quran')}
         back
         right={
           <Pressable hitSlop={10} onPress={() => nav.navigate('Search')}>
@@ -63,7 +64,7 @@ export default function SurahListScreen() {
             style={[styles.segItem, mode === m && styles.segOn]}
           >
             <Text style={[styles.segText, mode === m && styles.segTextOn]}>
-              {m === 'surah' ? 'Surah' : 'Para · Juz'}
+              {m === 'surah' ? tr('Surah') : tr('Chapter')}
             </Text>
           </Pressable>
         ))}
@@ -75,7 +76,8 @@ export default function SurahListScreen() {
           contentContainerStyle={styles.list}
           renderItem={({ item }) => {
             const [sn, an] = item.start;
-            const startName = surahs[sn - 1]?.englishName ?? `Surah ${sn}`;
+            const startName =
+              surahs[sn - 1]?.englishName ?? `${tr('Surah')} ${sn}`;
             return (
               <Pressable
                 style={styles.row}
@@ -86,10 +88,12 @@ export default function SurahListScreen() {
                 </View>
                 <View style={styles.info}>
                   <Text style={styles.title}>
-                    Para {item.n} · {item.name}
+                    {tr('Chapter {n}', { n: item.n })} · {item.name}
                   </Text>
                   <Text style={styles.sub}>
-                    Starts {startName} {sn}:{an}
+                    {tr('Starts {place}', {
+                      place: `${startName} ${sn}:${an}`,
+                    })}
                   </Text>
                 </View>
                 <Text style={styles.arabic}>{item.arabic}</Text>
@@ -99,9 +103,11 @@ export default function SurahListScreen() {
         />
       ) : error ? (
         <View style={styles.center}>
-          <Text style={styles.muted}>Could not load surahs: {error}</Text>
+          <Text style={styles.muted}>
+            {tr('Could not load surahs: {error}', { error })}
+          </Text>
           <Pressable style={styles.retry} onPress={load}>
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={styles.retryText}>{tr('Retry')}</Text>
           </Pressable>
         </View>
       ) : !surahs.length ? (
@@ -117,7 +123,7 @@ export default function SurahListScreen() {
           ListHeaderComponent={
             <TextInput
               style={styles.filter}
-              placeholder="Filter by name or number"
+              placeholder={tr('Filter by name or number')}
               placeholderTextColor={colors.muted}
               value={filter}
               onChangeText={setFilter}
@@ -139,8 +145,8 @@ export default function SurahListScreen() {
               <View style={styles.info}>
                 <Text style={styles.title}>{item.englishName}</Text>
                 <Text style={styles.sub}>
-                  {item.englishNameTranslation} · {item.revelationType} ·{' '}
-                  {item.numberOfAyahs} ayahs
+                  {item.englishNameTranslation} · {tr(item.revelationType)} ·{' '}
+                  {tr('{n} ayahs', { n: item.numberOfAyahs })}
                 </Text>
               </View>
               <Text style={styles.arabic}>{item.name}</Text>

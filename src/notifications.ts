@@ -13,6 +13,7 @@ import notifee, {
   Notification,
   TriggerType,
 } from 'react-native-notify-kit';
+import { isRtl, tr } from './i18n';
 import { ayahDay, fetchAyahOfDay, fetchPrayerTimes, PrayerDay } from './api';
 import type { AlertPrayer, Settings } from './settings';
 import { colors } from './theme';
@@ -88,11 +89,13 @@ export const openExactAlarmSettings = () =>
  */
 export function askExactAlarms() {
   Alert.alert(
-    'On-time prayer alerts',
-    'To be notified exactly when each prayer time begins, allow Noor ul Quran to set alarms & reminders.',
+    tr('On-time prayer alerts'),
+    tr(
+      'To be notified exactly when each prayer time begins, allow Noor ul Quran to set alarms & reminders.',
+    ),
     [
-      { text: 'Not now', style: 'cancel' },
-      { text: 'Allow', onPress: () => openExactAlarmSettings() },
+      { text: tr('Not now'), style: 'cancel' },
+      { text: tr('Allow'), onPress: () => openExactAlarmSettings() },
     ],
   );
 }
@@ -126,16 +129,16 @@ async function ensureChannels() {
   }
   await notifee.createChannel({
     id: PRAYER_CHANNEL,
-    name: 'Prayer times',
-    description: 'An alert when each prayer time begins',
+    name: tr('Prayer times'),
+    description: tr('An alert when each prayer time begins'),
     importance: AndroidImportance.HIGH,
     sound: 'default',
     vibration: true,
   });
   await notifee.createChannel({
     id: AYAH_CHANNEL,
-    name: 'Ayah of the Day',
-    description: 'A verse of the Quran every day',
+    name: tr('Ayah of the Day'),
+    description: tr('A verse of the Quran every day'),
     importance: AndroidImportance.DEFAULT,
     sound: 'default',
   });
@@ -157,10 +160,14 @@ function prayerNotification(
   time: string,
   place: string,
 ): Notification {
+  const text = tr("It's time for {prayer} in {place}", {
+    prayer: tr(prayer),
+    place: tr(place),
+  });
   return {
     // Arabic last: mixed-direction text in the middle of a line reorders
-    title: `${prayer} prayer · ${to12h(time)}`,
-    body: `It's time for ${prayer} in ${place} · ${ARABIC_NAME[prayer]}`,
+    title: `${tr('{prayer} prayer', { prayer: tr(prayer) })} · ${to12h(time)}`,
+    body: isRtl() ? text : `${text} · ${ARABIC_NAME[prayer]}`,
     data: { type: 'prayer' },
     android: {
       channelId: PRAYER_CHANNEL,
@@ -215,7 +222,7 @@ async function ayahNotification(
     t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const androidText = parts.map(escape).join('<br><br>');
   return {
-    title: `Ayah of the Day · ${a.surahName} ${a.surah}:${a.ayah}`,
+    title: `${tr('Ayah of the Day')} · ${a.surahName} ${a.surah}:${a.ayah}`,
     body,
     data: {
       type: 'ayah',

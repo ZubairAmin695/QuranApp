@@ -19,6 +19,7 @@ import Svg, {
 } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
 import { MapPin, Navigation, Ruler } from 'lucide-react-native';
+import { isRtl, tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { detectPlace, keepKnownName } from '../location';
 import { useSettings } from '../settings';
@@ -197,32 +198,37 @@ export default function QiblaScreen() {
   const guidance =
     diff == null
       ? hasCompass
-        ? 'Hold your phone flat'
-        : 'No compass sensor on this device'
+        ? tr('Hold your phone flat')
+        : tr('No compass sensor on this device')
       : facing
-      ? 'You are facing the Qibla'
-      : `Turn ${Math.abs(diff) < 20 ? 'slightly ' : ''}${
-          diff > 0 ? 'right' : 'left'
-        }`;
+      ? tr('You are facing the Qibla')
+      : Math.abs(diff) < 20
+      ? diff > 0
+        ? tr('Turn slightly right')
+        : tr('Turn slightly left')
+      : diff > 0
+      ? tr('Turn right')
+      : tr('Turn left');
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Qibla Direction" dark />
+      <ScreenHeader title={tr('Qibla Direction')} dark />
       {error ? (
         <View style={styles.center}>
           <MapPin size={40} color={colors.gold} />
           <Text style={styles.errText}>
-            Your location is needed to find the Qibla.{'\n'}
+            {tr('Your location is needed to find the Qibla.')}
+            {'\n'}
             {error}
           </Text>
           <Pressable style={styles.btn} onPress={locate}>
-            <Text style={styles.btnText}>Try again</Text>
+            <Text style={styles.btnText}>{tr('Try again')}</Text>
           </Pressable>
         </View>
       ) : !loc || qibla == null ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.goldLight} size="large" />
-          <Text style={styles.waiting}>Finding your location…</Text>
+          <Text style={styles.waiting}>{tr('Finding your location…')}</Text>
         </View>
       ) : (
         <View style={styles.body}>
@@ -274,7 +280,9 @@ export default function QiblaScreen() {
           </View>
           {!hasCompass && (
             <Text style={styles.hint}>
-              Face true north, then turn {qibla.toFixed(0)}° clockwise.
+              {tr('Face true north, then turn {deg}° clockwise.', {
+                deg: qibla.toFixed(0),
+              })}
             </Text>
           )}
 
@@ -282,11 +290,13 @@ export default function QiblaScreen() {
             <View style={styles.info}>
               <View style={styles.infoLabelRow}>
                 <MapPin size={12} color={colors.goldLight} />
-                <Text style={styles.infoLabel}>LOCATION</Text>
+                <Text style={[styles.infoLabel, isRtl() && styles.joined]}>
+                  {tr('LOCATION')}
+                </Text>
               </View>
               <Text style={styles.infoValue} numberOfLines={2}>
                 {settings.locationSource === 'gps'
-                  ? `${settings.city}${
+                  ? `${tr(settings.city)}${
                       settings.country ? `, ${settings.country}` : ''
                     }`
                   : `${loc.lat.toFixed(2)}°, ${loc.lng.toFixed(2)}°`}
@@ -295,10 +305,13 @@ export default function QiblaScreen() {
             <View style={styles.info}>
               <View style={styles.infoLabelRow}>
                 <Ruler size={12} color={colors.goldLight} />
-                <Text style={styles.infoLabel}>DISTANCE</Text>
+                <Text style={[styles.infoLabel, isRtl() && styles.joined]}>
+                  {tr('DISTANCE')}
+                </Text>
               </View>
               <Text style={styles.infoValue}>
-                {Math.round(distanceKm(loc.lat, loc.lng)).toLocaleString()} km
+                {Math.round(distanceKm(loc.lat, loc.lng)).toLocaleString()}{' '}
+                {tr('km')}
               </Text>
             </View>
           </View>
@@ -370,6 +383,8 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   infoLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // wide spacing would pull joined Urdu/Arabic letters apart
+  joined: { letterSpacing: 0 },
   infoLabel: {
     color: colors.goldLight,
     fontSize: 11,

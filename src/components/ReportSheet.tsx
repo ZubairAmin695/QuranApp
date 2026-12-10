@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ChevronLeft, ChevronRight, FileText, X } from 'lucide-react-native';
+import { tr } from '../i18n';
 import { reportRange, ReportKind, ReportPeriod, shareReport } from '../report';
 import { colors, radius } from '../theme';
 import { addDays, useTracker } from '../tracker';
@@ -83,7 +84,7 @@ export default function ReportSheet({
       });
       onClose();
     } catch (e: any) {
-      Alert.alert('Could not create the report', String(e?.message ?? e));
+      Alert.alert(tr('Could not create the report'), String(e?.message ?? e));
     } finally {
       setBusy(false);
     }
@@ -100,16 +101,16 @@ export default function ReportSheet({
       <View style={styles.sheet}>
         <View style={styles.head}>
           <FileText size={20} color={colors.green} />
-          <Text style={styles.title}>Progress report (PDF)</Text>
+          <Text style={styles.title}>{tr('Progress report (PDF)')}</Text>
           <Pressable hitSlop={10} onPress={onClose}>
             <X size={22} color={colors.muted} />
           </Pressable>
         </View>
         <Text style={styles.sub}>
-          Share with a parent, guardian or teacher on WhatsApp, email…
+          {tr('Share with a parent, guardian or teacher on WhatsApp, email…')}
         </Text>
 
-        <Text style={styles.label}>Report</Text>
+        <Text style={styles.label}>{tr('Report')}</Text>
         <View style={styles.row}>
           {KINDS.map(k => (
             <Pressable
@@ -120,18 +121,21 @@ export default function ReportSheet({
               <Text
                 style={[styles.chipText, kind === k.key && styles.chipTextOn]}
               >
-                {k.label}
+                {tr(k.label)}
               </Text>
-              <Text
-                style={[styles.chipUr, kind === k.key && styles.chipTextOn]}
-              >
-                {k.ur}
-              </Text>
+              {tr(k.label) !== k.ur && (
+                <Text
+                  style={[styles.chipUr, kind === k.key && styles.chipTextOn]}
+                >
+                  {' '}
+                  {k.ur}{' '}
+                </Text>
+              )}
             </Pressable>
           ))}
         </View>
 
-        <Text style={styles.label}>Period</Text>
+        <Text style={styles.label}>{tr('Period')}</Text>
         <View style={styles.row}>
           {PERIODS.map(p => (
             <Pressable
@@ -145,7 +149,7 @@ export default function ReportSheet({
               <Text
                 style={[styles.chipText, period === p.key && styles.chipTextOn]}
               >
-                {p.label}
+                {tr(p.label)}
               </Text>
             </Pressable>
           ))}
@@ -165,12 +169,12 @@ export default function ReportSheet({
           </Pressable>
         </View>
 
-        <Text style={styles.label}>Name on the report (optional)</Text>
+        <Text style={styles.label}>{tr('Name on the report (optional)')}</Text>
         <TextInput
           style={styles.input}
           value={name}
           onChangeText={setName}
-          placeholder="e.g. Ahmed Ali"
+          placeholder={tr('e.g. Ahmed Ali')}
           placeholderTextColor={colors.muted}
         />
 
@@ -182,7 +186,7 @@ export default function ReportSheet({
           {busy ? (
             <ActivityIndicator color={colors.white} />
           ) : (
-            <Text style={styles.btnText}>Create PDF & share</Text>
+            <Text style={styles.btnText}>{tr('Create PDF & share')}</Text>
           )}
         </Pressable>
       </View>
@@ -219,7 +223,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   chipOn: { backgroundColor: colors.green, borderColor: colors.green },
-  chipText: { fontWeight: '700', color: colors.text },
+  // full width: Android can cut off the last word of bold Urdu text that is
+  // only as wide as it measures
+  chipText: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    fontWeight: '700',
+    color: colors.text,
+  },
   chipUr: { color: colors.muted, fontSize: 13 },
   chipTextOn: { color: colors.white },
   range: {

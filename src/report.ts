@@ -6,6 +6,14 @@
  */
 import { generatePDF } from 'react-native-html-to-pdf';
 import Share from 'react-native-share';
+import {
+  isRtl,
+  monthName,
+  monthShort,
+  tr,
+  weekdayName,
+  withUrdu,
+} from './i18n';
 import { JUZ } from './juz';
 import { TOTAL_PAGES } from './mushaf';
 import {
@@ -48,30 +56,14 @@ const C = {
   text: '#1F2A24',
 };
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 const esc = (s: string) =>
   s.replace(
     /[&<>"]/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!),
   );
 const fmt = (d: Date) =>
-  `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
-const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  `${d.getDate()} ${monthShort(d.getMonth())} ${d.getFullYear()}`;
+const days = (n: number) => `${n} ${n === 1 ? tr('day') : tr('days')}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 /** the days covered (never past today) and a title for them */
@@ -104,10 +96,12 @@ export function reportRange(period: ReportPeriod, anchor: Date) {
   }
   const title =
     period === 'day'
-      ? `Daily report · ${WD[start.getDay()]}, ${fmt(start)}`
+      ? `${tr('Daily report')} · ${weekdayName(start.getDay())},  ${fmt(start)}`
       : period === 'week'
-      ? `Weekly report · ${fmt(start)} – ${fmt(end)}`
-      : `Monthly report · ${MONTHS[start.getMonth()]} ${start.getFullYear()}`;
+      ? `${tr('Weekly report')} ·  ${fmt(start)} – ${fmt(end)}`
+      : `${tr('Monthly report')} · ${monthName(
+          start.getMonth(),
+        )}  ${start.getFullYear()}`;
   return { dates, title };
 }
 
@@ -164,9 +158,9 @@ function bars(
     svg += `<line x1="0" y1="${gy}" x2="${W}" y2="${gy}" stroke="${C.gold}" stroke-dasharray="6 4"/>`;
     svg += `<text x="2" y="${
       gy - 4
-    }" font-size="10" text-anchor="start" fill="${C.gold}">goal ${
-      opts.goal
-    }</text>`;
+    }" font-size="10" text-anchor="start" fill="${C.gold}">${esc(
+      tr('goal {n}', { n: opts.goal }),
+    )}</text>`;
   }
   return svg + '</svg>';
 }
@@ -186,7 +180,7 @@ function ring(progress: number, label: string, color: string) {
 }
 
 const dayLabel = (d: Date, period: ReportPeriod) =>
-  period === 'month' ? String(d.getDate()) : WD[d.getDay()];
+  period === 'month' ? String(d.getDate()) : weekdayName(d.getDay());
 
 /* ---------- sections ---------- */
 
@@ -231,9 +225,11 @@ function namazSection(r: ReportInput, dates: Date[]) {
           }</td>`,
       ).join('');
       const n = prayedCount(log);
-      return `<tr><td class="l">${WD[d.getDay()]} ${d.getDate()} ${MONTHS[
-        d.getMonth()
-      ].slice(0, 3)}</td>${cells}<td><b>${n}/5</b></td></tr>`;
+      return `<tr><td class="l">${weekdayName(
+        d.getDay(),
+      )} ${d.getDate()} ${monthShort(
+        d.getMonth(),
+      )}</td>${cells}<td><b>${n}/5</b></td></tr>`;
     })
     .join('');
 
@@ -242,7 +238,9 @@ function namazSection(r: ReportInput, dates: Date[]) {
       const v = r.days[dayKey(d)]?.p?.[s];
       return v === 'ontime' || v === 'late';
     }).length;
-    return `<tr><td class="l">${s}</td><td><div class="hb"><div style="width:${pct(
+    return `<tr><td class="l">${tr(
+      s,
+    )}</td><td><div class="hb"><div style="width:${pct(
       n,
       dates.length,
     )}%"></div></div></td><td>${n}/${dates.length}</td></tr>`;
@@ -250,7 +248,7 @@ function namazSection(r: ReportInput, dates: Date[]) {
 
   const chart =
     dates.length > 1
-      ? `<h3>Prayers each day</h3>${bars(
+      ? `<h3>${tr('Prayers each day')}</h3>${bars(
           dates.map(d => {
             const p = r.days[dayKey(d)]?.p ?? {};
             const count = (v: string) => SALAH.filter(s => p[s] === v).length;
@@ -263,43 +261,43 @@ function namazSection(r: ReportInput, dates: Date[]) {
             };
           }),
           { goal: 5, height: 120 },
-        )}<div class="legend"><span style="background:${
-          C.green
-        }"></span>On time <span style="background:${
-          C.orange
-        }"></span>Late</div>`
+        )}<div class="legend"><span style="background:${C.green}"></span>${tr(
+          tr('On time'),
+        )} <span style="background:${C.orange}"></span>${tr(tr('Late'))}</div>`
       : '';
 
   return `<section>
-  <h2>🕌 Namaz · نماز</h2>
+  <h2>🕌 ${withUrdu('Namaz', 'نماز')}</h2>
   <div class="row">
     ${ring(prayed / Math.max(1, total), `${pct(prayed, total)}%`, C.green)}
     <div class="tiles">
-      ${tile(`${prayed}/${total}`, 'Prayed')}
-      ${tile(String(ontime), 'On time')}
-      ${tile(String(late), 'Late', C.orange)}
-      ${tile(String(missed), 'Missed', C.red)}
-      ${tile(String(notMarked), 'Not marked', C.muted)}
+      ${tile(`${prayed}/${total}`, tr('Prayed'))}
+      ${tile(String(ontime), tr('On time'))}
+      ${tile(String(late), tr('Late'), C.orange)}
+      ${tile(String(missed), tr('Missed'), C.red)}
+      ${tile(String(notMarked), tr('Not marked'), C.muted)}
     </div>
   </div>
   ${chart}
-  <h3>Day by day</h3>
-  <table class="grid"><tr><th class="l">Day</th>${SALAH.map(
-    s => `<th>${s}</th>`,
-  ).join('')}<th>Total</th></tr>${rows}</table>
-  <div class="legend">${MARK.ontime} On time ${MARK.late} Late (qaza in time) ${
-    MARK.missed
-  } Missed <span class="dash">–</span> Not marked</div>
+  <h3>${tr('Day by day')}</h3>
+  <table class="grid"><tr><th class="l">${tr('Day')}</th>${SALAH.map(
+    s => `<th>${tr(s)}</th>`,
+  ).join('')}<th>${tr('Total')}</th></tr>${rows}</table>
+  <div class="legend">${MARK.ontime} ${tr('On time')} ${MARK.late} ${tr(
+    'Late',
+  )} ${MARK.missed} ${tr('Missed')} <span class="dash">–</span> ${tr(
+    'Not marked',
+  )}</div>
   ${
     dates.length > 1
-      ? `<h3>By prayer</h3><table class="hbars">${perPrayer}</table>`
+      ? `<h3>${tr('By prayer')}</h3><table class="hbars">${perPrayer}</table>`
       : ''
   }
   <div class="tiles">
-    ${tile(days(streak.current), 'Current streak (all 5)')}
-    ${tile(days(streak.best), 'Best streak')}
-    ${tile(String(qazaMade), 'Qaza made up in this period', C.sage)}
-    ${tile(String(owed), 'Qaza still owed', owed ? C.red : C.green)}
+    ${tile(days(streak.current), tr('Current streak (all 5)'))}
+    ${tile(days(streak.best), tr('Best streak'))}
+    ${tile(String(qazaMade), tr('Qaza made up in this period'), C.sage)}
+    ${tile(String(owed), tr('Qaza still owed'), owed ? C.red : C.green)}
   </div>
 </section>`;
 }
@@ -356,27 +354,27 @@ function quranSection(r: ReportInput, dates: Date[]) {
   }).join('');
 
   return `<section>
-  <h2>📖 Quran · قرآن</h2>
+  <h2>📖 ${withUrdu('Quran', 'قرآن')}</h2>
   <div class="row">
     ${ring(khatamPct, `${Math.round(khatamPct * 100)}%`, C.gold)}
     <div class="tiles">
-      ${tile(String(total), 'Pages read')}
-      ${tile(String(daysRead) + '/' + dates.length, 'Days with reading')}
+      ${tile(String(total), tr('Pages read'))}
+      ${tile(String(daysRead) + '/' + dates.length, tr('Days with reading'))}
       ${
         dates.length > 1
-          ? tile((total / dates.length).toFixed(1), 'Pages a day (avg)')
+          ? tile((total / dates.length).toFixed(1), tr('Pages a day (avg)'))
           : ''
       }
       ${tile(
         `${goalDays}/${dates.length}`,
-        `Days goal met (${r.goals.pages} pg)`,
+        tr('Days goal met ({n})', { n: `${r.goals.pages} ${tr('pg')}` }),
         C.gold,
       )}
     </div>
   </div>
   ${
     dates.length > 1
-      ? `<h3>Pages each day</h3>${bars(
+      ? `<h3>${tr('Pages each day')}</h3>${bars(
           per.map((v, i) => ({
             label: dayLabel(dates[i], r.period),
             parts: [{ v, color: C.gold }],
@@ -387,24 +385,26 @@ function quranSection(r: ReportInput, dates: Date[]) {
   }
   <p class="note">${
     paras.length
-      ? `Read from para ${paras.join(', ')} in this period.`
-      : 'No reading recorded in this period.'
+      ? tr('Read from chapter {list} in this period.', {
+          list: paras.join(', '),
+        })
+      : tr('No reading recorded in this period.')
   }</p>
-  <h3>Current khatam · ${
-    read.size
-  }/${TOTAL_PAGES} pages · ${parasDone}/30 paras complete</h3>
+  <h3>${tr('Current khatam')} · ${tr('{n} pages', {
+    n: `${read.size}/${TOTAL_PAGES}`,
+  })} · ${tr('{n} chapters complete', { n: `${parasDone}/30` })}</h3>
   <div class="paras">${grid}</div>
-  <div class="legend"><span style="background:${
-    C.green
-  }"></span>Complete <span style="background:${
-    C.sage
-  }"></span>Started <span style="background:#fff;border:1px solid ${
-    C.border
-  }"></span>Not started</div>
+  <div class="legend"><span style="background:${C.green}"></span>${tr(
+    'Complete',
+  )} <span style="background:${C.sage}"></span>${tr(
+    'Started',
+  )} <span style="background:#fff;border:1px solid ${C.border}"></span>${tr(
+    'Not started',
+  )}</div>
   <div class="tiles">
-    ${tile(days(streak.current), 'Reading streak')}
-    ${tile(days(streak.best), 'Best streak')}
-    ${tile(String(r.khatam.done.length), 'Khatams completed', C.gold)}
+    ${tile(days(streak.current), tr('Reading streak'))}
+    ${tile(days(streak.best), tr('Best streak'))}
+    ${tile(String(r.khatam.done.length), tr('Khatams completed'), C.gold)}
   </div>
 </section>`;
 }
@@ -421,12 +421,12 @@ function tasbihSection(r: ReportInput, dates: Date[]) {
   const top = Object.entries(by).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...top.map(x => x[1]));
   return `<section>
-  <h2>📿 Tasbih · تسبیح</h2>
+  <h2>📿 ${withUrdu('Tasbih', 'تسبیح')}</h2>
   <div class="tiles">
-    ${tile(String(total), 'Total dhikr')}
+    ${tile(String(total), tr('Total dhikr'))}
     ${tile(
       `${per.filter(n => n >= r.goals.tasbih).length}/${dates.length}`,
-      `Days goal met (${r.goals.tasbih})`,
+      tr('Days goal met ({n})', { n: r.goals.tasbih }),
       C.gold,
     )}
   </div>
@@ -443,7 +443,7 @@ function tasbihSection(r: ReportInput, dates: Date[]) {
               )}%;background:${C.orange}"></div></div></td><td>${v}</td></tr>`,
           )
           .join('')}</table>`
-      : '<p class="note">No tasbih recorded in this period.</p>'
+      : `<p class="note">${tr('No tasbih recorded in this period.')}</p>`
   }
 </section>`;
 }
@@ -452,17 +452,19 @@ export function buildReportHtml(r: ReportInput) {
   const { dates, title } = reportRange(r.period, r.anchor);
   const heading =
     r.kind === 'namaz'
-      ? 'Namaz Report'
+      ? tr('Namaz Report')
       : r.kind === 'quran'
-      ? 'Quran Report'
-      : 'Worship Report';
+      ? tr('Quran Report')
+      : tr('Worship Report');
   const body = [
     r.kind !== 'quran' ? namazSection(r, dates) : '',
     r.kind !== 'namaz' ? quranSection(r, dates) : '',
     r.kind === 'all' ? tasbihSection(r, dates) : '',
   ].join('');
   const now = new Date();
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
+  return `<!DOCTYPE html><html dir="${
+    isRtl() ? 'rtl' : 'ltr'
+  }"><head><meta charset="utf-8"/>
 <style>
   * { box-sizing: border-box; }
   body { font-family: sans-serif; color: ${
@@ -481,7 +483,7 @@ export function buildReportHtml(r: ReportInput) {
   h2 { margin: 0 0 10px; font-size: 17px; color: ${C.green}; }
   h3 { margin: 14px 0 6px; font-size: 12px; color: ${
     C.muted
-  }; text-transform: uppercase; letter-spacing: .5px; }
+  }; text-transform: uppercase; letter-spacing: ${isRtl() ? 0 : '.5px'}; }
   .row { display: flex; align-items: center; gap: 14px; }
   .tiles { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; margin-top: 6px; }
   .tile { background: ${
@@ -494,14 +496,14 @@ export function buildReportHtml(r: ReportInput) {
     C.border
   }; padding: 4px; text-align: center; }
   .grid th { color: ${C.muted}; font-size: 10px; font-weight: 600; }
-  .l { text-align: left !important; white-space: nowrap; }
+  .l { text-align: start !important; white-space: nowrap; }
   .m { display: inline-block; width: 18px; height: 18px; line-height: 18px; border-radius: 9px; color: #fff; font-size: 11px; font-weight: 700; text-align: center; }
   .dash { color: #bbb; }
   .legend { color: ${C.muted}; font-size: 10px; margin-top: 6px; }
   .legend span:not(.m):not(.dash) { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 3px 0 8px; vertical-align: middle; }
   .hbars td { padding: 3px 4px; }
   .hbars td:first-child { width: 110px; }
-  .hbars td:last-child { width: 60px; text-align: right; }
+  .hbars td:last-child { width: 60px; text-align: end; }
   .hb { background: ${
     C.cream
   }; border-radius: 4px; height: 10px; overflow: hidden; }
@@ -522,13 +524,11 @@ export function buildReportHtml(r: ReportInput) {
   <div class="when">${title}</div>
 </header>
 ${body}
-<footer>Generated on ${fmt(now)} at ${String(now.getHours()).padStart(
-    2,
-    '0',
-  )}:${String(now.getMinutes()).padStart(
-    2,
-    '0',
-  )} · Recorded in the Noor ul Quran app on the phone</footer>
+<footer>${tr('Generated on {date}', { date: fmt(now) })} ${String(
+    now.getHours(),
+  ).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} · ${tr(
+    'Recorded in the Noor ul Quran app on the phone',
+  )}</footer>
 </body></html>`;
 }
 
@@ -550,7 +550,7 @@ export async function shareReport(r: ReportInput) {
   await Share.open({
     url: `file://${file.filePath}`,
     type: 'application/pdf',
-    title: `${kind} report`,
+    title: tr('Progress report (PDF)'),
     failOnCancel: false,
   });
 }

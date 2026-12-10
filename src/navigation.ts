@@ -8,6 +8,7 @@ export type RootStackParamList = {
   Bookmarks: undefined;
   Mushaf: { page?: number } | undefined;
   Ramadan: undefined;
+  Calendar: undefined;
   Tasbih: { dhikr?: string } | undefined;
   Duas: undefined;
   DuaCategory: { key: string };

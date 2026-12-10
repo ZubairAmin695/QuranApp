@@ -44,6 +44,7 @@ export default function NotificationManager({ navRef, navReady }: Props) {
   const key = useMemo(
     () =>
       JSON.stringify([
+        s.language,
         s.city,
         s.country,
         s.countryCode,

@@ -59,7 +59,11 @@ import {
 } from '../src/api';
 import { hijriOf, ramadanDates } from '../src/hijri';
 import { JUZ } from '../src/juz';
-import { calcPrayerTimes, nearestMethod } from '../src/prayerCalc';
+import {
+  calcFastTimes,
+  calcPrayerTimes,
+  nearestMethod,
+} from '../src/prayerCalc';
 import { buildReportHtml, reportRange } from '../src/report';
 import { addDays, dayKey, SALAH } from '../src/tracker';
 
@@ -302,6 +306,50 @@ describe('Prayer times (calculated)', () => {
       expect(d.day).toBe(i + 1);
       expect(d.sehri < d.iftar).toBe(true);
     });
+  });
+
+  test('Fiqa Jafria Ramadan timetable', async () => {
+    const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+    const lahore = {
+      city: 'Lahore',
+      country: 'Pakistan',
+      lat: 31.52,
+      lng: 74.35,
+      hanafi: true,
+    };
+    const hanafi = await fetchRamadan(lahore, 1448, 'hanafi');
+    const jafria = await fetchRamadan(lahore, 1448, 'jafria');
+    expect(jafria).toHaveLength(hanafi.length);
+    jafria.forEach((d, i) => {
+      expect(mins(hanafi[i].sehri) - mins(d.sehri)).toBe(10);
+      expect(mins(d.iftar) - mins(hanafi[i].iftar)).toBe(10);
+    });
+    // as Dawn printed for 9 March 2026 (iftar) and 10 March (sehri), +-3 min
+    const y = await fetchRamadan(lahore, 1447, 'jafria');
+    const on = (k: string) => y.find(d => dayKey(d.date) === k)!;
+    expect(
+      Math.abs(mins(on('2026-03-09').iftar) - mins('18:16')),
+    ).toBeLessThanOrEqual(3);
+    expect(
+      Math.abs(mins(on('2026-03-10').sehri) - mins('04:50')),
+    ).toBeLessThanOrEqual(3);
+  });
+
+  test('Fiqa Jafria outside South Asia uses the Qum method', () => {
+    for (const [lat, lng] of [
+      [51.5, -0.13],
+      [32.6, 44.02],
+      [40.7, -74],
+    ]) {
+      const day = new Date(2027, 1, 10, 12);
+      const h = calcFastTimes(lat, lng, day, 'hanafi');
+      const j = calcFastTimes(lat, lng, day, 'jafria');
+      expect(j.jafria).toBe('qum');
+      const later = (j.iftar.getTime() - h.iftar.getTime()) / 60000;
+      expect(later).toBeGreaterThan(5);
+      expect(later).toBeLessThan(40);
+      expect(j.sehri < j.iftar).toBe(true);
+    }
   });
 });
 

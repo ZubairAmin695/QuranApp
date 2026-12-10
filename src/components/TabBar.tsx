@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Clock, Compass, House, Settings } from 'lucide-react-native';
+import { tr } from '../i18n';
 import { colors, shadow } from '../theme';
 
 const ICONS: Record<string, typeof House> = {
@@ -37,7 +38,7 @@ export default function TabBar({ state, navigation }: BottomTabBarProps) {
                 key={route.key}
                 onPress={onPress}
                 accessibilityRole="button"
-                accessibilityLabel="Quran"
+                accessibilityLabel={tr('Quran')}
                 style={[styles.quranPill, focused && styles.quranPillActive]}
               >
                 <Text style={styles.quranText}>القرآن</Text>
@@ -51,10 +52,13 @@ export default function TabBar({ state, navigation }: BottomTabBarProps) {
               key={route.key}
               onPress={onPress}
               accessibilityRole="button"
-              accessibilityLabel={route.name}
+              accessibilityLabel={tr(route.name)}
               style={styles.item}
             >
               <View
+                // a fresh view per state: Android loses the rounded corners when
+                // the background is added to an existing one
+                key={focused ? 'on' : 'off'}
                 style={[styles.iconBubble, focused && styles.iconBubbleActive]}
               >
                 <Icon

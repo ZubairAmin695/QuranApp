@@ -26,6 +26,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { fetchPara, fetchSurah, JuzAyah } from '../api';
 import { useBookmarks } from '../bookmarks';
@@ -258,7 +259,9 @@ export default function ReaderScreen({ route }: Props) {
 
   const currentRow = playing !== null ? rows[playing] : null;
   const current = currentRow?.type === 'ayah' ? currentRow.a : null;
-  const title = juzInfo ? `Para ${juzInfo.n}` : `${surahNo}. ${surahTitle}`;
+  const title = juzInfo
+    ? tr('Chapter {n}', { n: juzInfo.n })
+    : `${surahNo}. ${surahTitle}`;
 
   return (
     <View style={styles.screen}>
@@ -304,7 +307,9 @@ export default function ReaderScreen({ route }: Props) {
       {error ? (
         <View style={styles.center}>
           <Text style={styles.muted}>
-            Could not load {juz ? 'para' : 'surah'}: {error}
+            {juz
+              ? tr('Could not load chapter: {error}', { error })
+              : tr('Could not load surah: {error}', { error })}
           </Text>
         </View>
       ) : !rows.length ? (
@@ -323,7 +328,7 @@ export default function ReaderScreen({ route }: Props) {
               <View style={styles.juzCard}>
                 <Text style={styles.juzArabic}>{juzInfo.arabic}</Text>
                 <Text style={styles.juzName}>
-                  Para {juzInfo.n} · {juzInfo.name}
+                  {tr('Chapter {n}', { n: juzInfo.n })} · {juzInfo.name}
                 </Text>
               </View>
             ) : undefined
@@ -354,7 +359,7 @@ export default function ReaderScreen({ route }: Props) {
                     <View style={styles.banner}>
                       <Text style={styles.bannerName}>
                         {row.surah}. {row.name}
-                        {row.continued ? ' (continued)' : ''}
+                        {row.continued ? ` (${tr('continued')})` : ''}
                       </Text>
                       <Text style={styles.bannerArabic}>{row.arabic}</Text>
                     </View>
@@ -408,7 +413,7 @@ export default function ReaderScreen({ route }: Props) {
                     </Pressable>
                     <Pressable
                       hitSlop={10}
-                      accessibilityLabel="Share ayah"
+                      accessibilityLabel={tr('Share ayah')}
                       onPress={() =>
                         shareText({
                           arabic: item.arabic,
@@ -477,7 +482,7 @@ export default function ReaderScreen({ route }: Props) {
       {failed && !current && (
         <Pressable style={styles.player} onPress={() => setFailed(false)}>
           <Text style={styles.playerText}>
-            Could not play the audio. Check your internet connection.
+            {tr('Could not play the audio. Check your internet connection.')}
           </Text>
         </Pressable>
       )}

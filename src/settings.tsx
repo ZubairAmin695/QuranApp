@@ -7,12 +7,16 @@ import React, {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { deviceLanguage, type Language, setLanguage } from './i18n';
+import type { Fiqh } from './prayerCalc';
 
 export type LastRead = { surah: number; title: string; ayah: number };
 
 export type AlertPrayer = 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha';
 
 export type Settings = {
+  /** app language; null = the phone's language */
+  language: Language | null;
   city: string;
   country: string;
   countryCode: string;
@@ -23,6 +27,8 @@ export type Settings = {
   locationSource: 'default' | 'gps' | 'manual';
   /** Asr juristic method: auto = Hanafi in South Asia/Turkey, Standard elsewhere */
   asr: 'auto' | 'standard' | 'hanafi';
+  /** whose sehri/iftar times the Ramadan calendar shows */
+  ramadanFiqh: Fiqh;
   showEnglish: boolean;
   showUrdu: boolean;
   lastRead: LastRead | null;
@@ -43,6 +49,7 @@ export type Settings = {
 };
 
 const DEFAULTS: Settings = {
+  language: null,
   city: 'Makkah',
   country: 'Saudi Arabia',
   countryCode: 'SA',
@@ -50,6 +57,7 @@ const DEFAULTS: Settings = {
   lng: 39.8262,
   locationSource: 'default',
   asr: 'auto',
+  ramadanFiqh: 'hanafi',
   showEnglish: true,
   showUrdu: true,
   lastRead: null,
@@ -115,6 +123,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
   }, []);
+
+  // set before the screens below render, so their tr() calls use it
+  setLanguage(settings.language ?? deviceLanguage());
 
   const value = useMemo(
     () => ({ settings, update, ready }),

@@ -21,6 +21,23 @@ export const HIJRI_MONTHS = [
   { en: 'Dhū al-Ḥijjah', ar: 'ذوالحجة' },
 ];
 
+/** Notable days, by `month-day`; the names are texts for tr(). */
+const EVENTS: Record<string, string> = {
+  '1-1': 'Islamic New Year',
+  '1-10': 'Day of Ashura',
+  '3-12': 'Mawlid an-Nabi',
+  '7-27': "Isra and Mi'raj",
+  '8-15': 'Shab-e-Barat',
+  '9-1': 'Ramadan begins',
+  '9-27': 'Laylat al-Qadr',
+  '10-1': 'Eid al-Fitr',
+  '12-9': 'Day of Arafah',
+  '12-10': 'Eid al-Adha',
+};
+
+export const islamicEvent = (h: Hijri): string | undefined =>
+  EVENTS[`${h.month}-${h.day}`];
+
 let fmt: Intl.DateTimeFormat | null | undefined;
 function umalqura(date: Date): Hijri | null {
   if (fmt === undefined) {

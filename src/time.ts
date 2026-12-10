@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { tr } from './i18n';
 import { PRAYERS, PrayerDay, PrayerName } from './api';
 
 export function useNow(intervalMs = 1000) {
@@ -58,7 +59,19 @@ export function formatRemaining(ms: number) {
   const mins = Math.max(0, Math.round(ms / 60000));
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return h ? `${h}h ${m}m` : `${m}m`;
+  return h ? tr('{h}h {m}m', { h, m }) : tr('{m}m', { m });
+}
+
+/** Like formatRemaining, counting down to the second. */
+export function formatCountdown(ms: number) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor(total / 60) % 60;
+  const s = total % 60;
+  if (h) {
+    return tr('{h}h {m}m {s}s', { h, m, s });
+  }
+  return m ? tr('{m}m {s}s', { m, s }) : tr('{s}s', { s });
 }
 
 /**

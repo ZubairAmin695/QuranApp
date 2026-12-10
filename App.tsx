@@ -5,7 +5,7 @@
  * (duas), fawazahmed0/hadith-api (Sahih al-Bukhari) and QUL (16-line mushaf).
  * Local notifications: react-native-notify-kit (maintained Notifee fork).
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
@@ -16,7 +16,8 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BookmarksProvider } from './src/bookmarks';
-import { SettingsProvider } from './src/settings';
+import { deviceLanguage } from './src/i18n';
+import { SettingsProvider, useSettings } from './src/settings';
 import { TrackerProvider } from './src/tracker';
 import AnimatedSplash from './src/components/AnimatedSplash';
 import NotificationManager from './src/components/NotificationManager';
@@ -34,6 +35,7 @@ import SearchScreen from './src/screens/SearchScreen';
 import BookmarksScreen from './src/screens/BookmarksScreen';
 import MushafScreen from './src/screens/MushafScreen';
 import QiblaScreen from './src/screens/QiblaScreen';
+import CalendarScreen from './src/screens/CalendarScreen';
 import RamadanScreen from './src/screens/RamadanScreen';
 import DuasScreen from './src/screens/DuasScreen';
 import DuaCategoryScreen from './src/screens/DuaCategoryScreen';
@@ -73,6 +75,49 @@ function Tabs() {
   );
 }
 
+/**
+ * Remounted (at the same place) when the app language changes, so that every
+ * screen shows the new language.
+ */
+function Navigation({ onReady }: { onReady: () => void }) {
+  const { settings } = useSettings();
+  const language = settings.language ?? deviceLanguage();
+  const initialState = useMemo(
+    () => (navRef.isReady() ? navRef.getRootState() : undefined),
+    // where the user is at the moment the language changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [language],
+  );
+  return (
+    <NavigationContainer
+      key={language}
+      ref={navRef}
+      initialState={initialState}
+      theme={theme}
+      onReady={onReady}
+    >
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Tabs" component={Tabs} />
+        <Stack.Screen name="Surahs" component={SurahListScreen} />
+        <Stack.Screen name="Reader" component={ReaderScreen} />
+        <Stack.Screen name="Search" component={SearchScreen} />
+        <Stack.Screen name="Bookmarks" component={BookmarksScreen} />
+        <Stack.Screen name="Mushaf" component={MushafScreen} />
+        <Stack.Screen name="Tasbih" component={TasbihScreen} />
+        <Stack.Screen name="Ramadan" component={RamadanScreen} />
+        <Stack.Screen name="Calendar" component={CalendarScreen} />
+        <Stack.Screen name="Duas" component={DuasScreen} />
+        <Stack.Screen name="DuaCategory" component={DuaCategoryScreen} />
+        <Stack.Screen name="DuaChapter" component={DuaChapterScreen} />
+        <Stack.Screen name="Hadith" component={HadithScreen} />
+        <Stack.Screen name="HadithBook" component={HadithBookScreen} />
+        <Stack.Screen name="Tracker" component={TrackerScreen} />
+        <Stack.Screen name="Essentials" component={EssentialsScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
 export default function App() {
   const [splashVisible, setSplashVisible] = useState(true);
   const hideSplash = useCallback(() => setSplashVisible(false), []);
@@ -85,32 +130,7 @@ export default function App() {
       <SettingsProvider>
         <BookmarksProvider>
           <TrackerProvider>
-            <NavigationContainer
-              ref={navRef}
-              theme={theme}
-              onReady={onNavReady}
-            >
-              <Stack.Navigator screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="Tabs" component={Tabs} />
-                <Stack.Screen name="Surahs" component={SurahListScreen} />
-                <Stack.Screen name="Reader" component={ReaderScreen} />
-                <Stack.Screen name="Search" component={SearchScreen} />
-                <Stack.Screen name="Bookmarks" component={BookmarksScreen} />
-                <Stack.Screen name="Mushaf" component={MushafScreen} />
-                <Stack.Screen name="Tasbih" component={TasbihScreen} />
-                <Stack.Screen name="Ramadan" component={RamadanScreen} />
-                <Stack.Screen name="Duas" component={DuasScreen} />
-                <Stack.Screen
-                  name="DuaCategory"
-                  component={DuaCategoryScreen}
-                />
-                <Stack.Screen name="DuaChapter" component={DuaChapterScreen} />
-                <Stack.Screen name="Hadith" component={HadithScreen} />
-                <Stack.Screen name="HadithBook" component={HadithBookScreen} />
-                <Stack.Screen name="Tracker" component={TrackerScreen} />
-                <Stack.Screen name="Essentials" component={EssentialsScreen} />
-              </Stack.Navigator>
-            </NavigationContainer>
+            <Navigation onReady={onNavReady} />
             <NotificationManager navRef={navRef} navReady={navReady} />
           </TrackerProvider>
         </BookmarksProvider>

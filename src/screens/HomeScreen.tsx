@@ -15,6 +15,7 @@ import {
   BookMarked,
   BookOpen,
   Bookmark,
+  CalendarDays,
   ChevronRight,
   CircleDot,
   Clock,
@@ -24,8 +25,11 @@ import {
   Moon,
   Share2,
 } from 'lucide-react-native';
-import { AyahOfDay, fetchAyahOfDay, PRAYERS } from '../api';
+import { tr } from '../i18n';
+import { AyahOfDay, fetchAyahOfDay } from '../api';
 import { ActivityRings } from '../components/Charts';
+import LanguageMenu from '../components/LanguageMenu';
+import PrayerStrip from '../components/PrayerStrip';
 import { ayahIndoPak, MUSHAF_FONT, TOTAL_PAGES } from '../mushaf';
 import type { RootStackParamList } from '../navigation';
 import { detectPlace, reverseGeocode, UNNAMED_PLACE } from '../location';
@@ -33,13 +37,7 @@ import { askNotificationsOnce } from '../notifications';
 import { useSettings } from '../settings';
 import { shareText } from '../share';
 import { colors, radius, shadow } from '../theme';
-import {
-  currentSlot,
-  formatRemaining,
-  nextPrayer,
-  to12h,
-  useNow,
-} from '../time';
+import { currentSlot, formatCountdown, nextPrayer, useNow } from '../time';
 import {
   dayKey,
   pagesCount,
@@ -132,7 +130,7 @@ export default function HomeScreen() {
 
   const tiles = [
     {
-      label: 'TASBIH',
+      label: 'Tasbih',
       Icon: CircleDot,
       tint: '#8A5A2B',
       onPress: () => nav.navigate('Tasbih'),
@@ -155,6 +153,12 @@ export default function HomeScreen() {
       tint: '#2F7A5F',
       onPress: () => nav.navigate('Surahs'),
     },
+    {
+      label: 'Calendar',
+      Icon: CalendarDays,
+      tint: '#4A6FA5',
+      onPress: () => nav.navigate('Calendar'),
+    },
   ];
 
   return (
@@ -165,6 +169,9 @@ export default function HomeScreen() {
     >
       {/* Location header */}
       <View style={styles.header}>
+        <View style={styles.headerLanguage}>
+          <LanguageMenu />
+        </View>
         <Pressable
           hitSlop={12}
           style={styles.headerBtn}
@@ -175,12 +182,12 @@ export default function HomeScreen() {
         <View style={styles.locationRow}>
           <MapPin size={18} color={colors.text} fill={colors.text} />
           <Text style={styles.location} numberOfLines={1}>
-            {settings.city}
+            {tr(settings.city)}
             {settings.country ? `, ${settings.country}` : ''}
           </Text>
         </View>
         <Text style={styles.hijriSmall}>
-          {day ? `${day.hijri.monthEn} ${day.hijri.year} AH` : ' '}
+          {day ? `${tr(day.hijri.monthEn)} ${day.hijri.year} ${tr('AH')}` : ' '}
         </Text>
       </View>
 
@@ -191,21 +198,28 @@ export default function HomeScreen() {
         >
           <MapPin size={18} color={colors.green} />
           <Text style={styles.locBannerText}>
-            Prayer times are showing for {settings.city}. Tap to allow location
-            or choose your city.
+            {tr(
+              'Prayer times are showing for {city}. Tap to allow location or choose your city.',
+              { city: tr(settings.city) },
+            )}
           </Text>
         </Pressable>
       )}
 
-      {/* Clock card */}
-      <View style={styles.hero}>
+      {/* Clock card, opens the calendar */}
+      <Pressable
+        style={({ pressed }) => [styles.hero, pressed && styles.heroPressed]}
+        accessibilityRole="button"
+        accessibilityHint={tr('Calendar')}
+        onPress={() => nav.navigate('Calendar')}
+      >
         <Image
           source={require('../../assets/images/emblem.png')}
           style={styles.heroEmblem}
         />
         <Text style={styles.heroDate}>
           {day
-            ? `${day.hijri.day} ${day.hijri.monthEn} ${day.hijri.year}`
+            ? `${day.hijri.day} ${tr(day.hijri.monthEn)} ${day.hijri.year}`
             : '—'}
         </Text>
         <Text style={styles.heroTime}>
@@ -216,45 +230,26 @@ export default function HomeScreen() {
           <AlarmClock size={18} color={colors.white} />
           <View>
             <Text style={styles.heroNextTitle}>
-              {next ? `Next Prayer - ${next.name}` : 'Loading prayer times…'}
+              {next
+                ? tr('Next Prayer - {name}', { name: tr(next.name) })
+                : tr('Loading prayer times…')}
             </Text>
             {next && (
               <Text style={styles.heroNextSub}>
-                {formatRemaining(next.remainingMs)} remaining
+                {tr('{time} remaining', {
+                  time: formatCountdown(next.remainingMs),
+                })}
               </Text>
             )}
           </View>
         </View>
-      </View>
+        <View style={styles.heroCalendar}>
+          <CalendarDays size={18} color={colors.white} />
+        </View>
+      </Pressable>
 
       {/* Prayer strip */}
-      <View style={styles.strip}>
-        {PRAYERS.map(p => {
-          const active = slot === p;
-          return (
-            <View
-              key={p}
-              style={[styles.stripItem, active && styles.stripActive]}
-            >
-              <Text
-                style={[styles.stripName, active && styles.stripTextActive]}
-              >
-                {p}
-              </Text>
-              <AlarmClock
-                size={18}
-                color={active ? colors.green : '#B58A3C'}
-                strokeWidth={1.8}
-              />
-              <Text
-                style={[styles.stripTime, active && styles.stripTextActive]}
-              >
-                {day ? to12h(day.timings[p]).replace(' ', '\n') : '--'}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
+      <PrayerStrip timings={day?.timings} slot={slot} />
 
       {/* Ayah of the day */}
       <Pressable
@@ -270,14 +265,14 @@ export default function HomeScreen() {
         }
       >
         <View style={styles.ayahHead}>
-          <Text style={styles.ayahLabel}>Ayah of the Day</Text>
+          <Text style={styles.ayahLabel}>{tr('Ayah of the Day')}</Text>
           {aotd && (
             <Pressable
               hitSlop={12}
-              accessibilityLabel="Share ayah"
+              accessibilityLabel={tr('Share ayah')}
               onPress={() =>
                 shareText({
-                  title: 'Ayah of the Day',
+                  title: tr('Ayah of the Day'),
                   arabic: aotd.arabic,
                   urdu: aotd.urdu,
                   english: aotd.english,
@@ -300,7 +295,7 @@ export default function HomeScreen() {
           {aotd ? `${aotd.surahName} • ${aotd.surah}:${aotd.ayah}` : ' '}
         </Text>
         <View style={styles.readNow}>
-          <Text style={styles.readNowText}>Read Now</Text>
+          <Text style={styles.readNowText}>{tr('Read Now')}</Text>
           <ChevronRight size={14} color={colors.white} />
         </View>
       </Pressable>
@@ -310,17 +305,18 @@ export default function HomeScreen() {
         <View style={styles.lastSeen}>
           <Bookmark size={20} color={colors.green} fill={colors.green} />
           <View style={styles.flex}>
-            <Text style={styles.lastSeenLabel}>Last Seen</Text>
+            <Text style={styles.lastSeenLabel}>{tr('Last Seen')}</Text>
             <Text style={styles.lastSeenText} numberOfLines={1}>
-              Continue reading from {settings.lastRead.title}{' '}
-              {settings.lastRead.surah}:{settings.lastRead.ayah}
+              {tr('Continue reading from {place}', {
+                place: `${settings.lastRead.title} ${settings.lastRead.surah}:${settings.lastRead.ayah}`,
+              })}
             </Text>
           </View>
           <Pressable
             style={styles.continueBtn}
             onPress={() => nav.navigate('Reader', settings.lastRead!)}
           >
-            <Text style={styles.continueText}>Continue</Text>
+            <Text style={styles.continueText}>{tr('Continue')}</Text>
           </Pressable>
         </View>
       )}
@@ -340,21 +336,23 @@ export default function HomeScreen() {
         />
         <View style={styles.flex}>
           <View style={styles.progressHead}>
-            <Text style={styles.progressTitle}>My Progress</Text>
+            <Text style={styles.progressTitle}>{tr('My Progress')}</Text>
             <View style={styles.streakPill}>
               <Flame size={14} color={colors.orange} fill={colors.orange} />
               <Text style={styles.streakText}>{namazStreak}</Text>
             </View>
           </View>
           <Text style={styles.progressLine}>
-            <Text style={styles.progressNamaz}>●</Text> Namaz {prayed}/5
+            <Text style={styles.progressNamaz}>●</Text> {tr('Namaz')} {prayed}/5
             {'   '}
-            <Text style={styles.progressQuran}>●</Text> Quran {pages} pg
+            <Text style={styles.progressQuran}>●</Text> {tr('Quran')} {pages}{' '}
+            {tr('pg')}
           </Text>
           <Text style={styles.progressLine}>
-            <Text style={styles.progressTasbih}>●</Text> Tasbih {tas}/
+            <Text style={styles.progressTasbih}>●</Text> {tr('Tasbih')} {tas}/
             {tracker.goals.tasbih}
-            {'   '}Khatam {khatamPct}%
+            {'   '}
+            {tr('Khatam')} {khatamPct}%
           </Text>
         </View>
         <ChevronRight size={20} color={colors.goldLight} />
@@ -367,7 +365,13 @@ export default function HomeScreen() {
             <View style={[styles.tileIcon, { backgroundColor: `${tint}1A` }]}>
               <Icon size={26} color={tint} />
             </View>
-            <Text style={styles.tileLabel}>{label}</Text>
+            <Text
+              style={styles.tileLabel}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {tr(label)}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -378,10 +382,12 @@ export default function HomeScreen() {
           style={[styles.feature, styles.featureSage, styles.featureTall]}
           onPress={() => nav.navigate('Ramadan')}
         >
-          <Text style={styles.featureTitleLight}>Ramadan</Text>
-          <Text style={styles.featureSubLight}>Blessings of Ramadan</Text>
+          <Text style={styles.featureTitleLight}>{tr('Ramadan')}</Text>
+          <Text style={styles.featureSubLight}>
+            {tr('Blessings of Ramadan')}
+          </Text>
           <View style={styles.featurePill}>
-            <Text style={styles.featurePillText}>Let's Go</Text>
+            <Text style={styles.featurePillText}>{tr("Let's Go")}</Text>
           </View>
           <Moon
             size={70}
@@ -395,8 +401,10 @@ export default function HomeScreen() {
             style={[styles.feature, styles.featureSand]}
             onPress={() => nav.navigate('Duas')}
           >
-            <Text style={styles.featureTitle}>Masnoon Dua</Text>
-            <Text style={styles.featureSub}>Continue Learning Duas</Text>
+            <Text style={styles.featureTitle}>{tr('Masnoon Dua')}</Text>
+            <Text style={styles.featureSub}>
+              {tr('Continue Learning Duas')}
+            </Text>
             <HandHeart
               size={44}
               color="rgba(14,77,58,0.2)"
@@ -407,8 +415,8 @@ export default function HomeScreen() {
             style={[styles.feature, styles.featureGreen]}
             onPress={() => nav.navigate('Mushaf')}
           >
-            <Text style={styles.featureTitle}>16 Line Quran</Text>
-            <Text style={styles.featureSub}>Indo-Pak mushaf</Text>
+            <Text style={styles.featureTitle}>{tr('16 Line Quran')}</Text>
+            <Text style={styles.featureSub}>{tr('Indo-Pak mushaf')}</Text>
             <BookOpen
               size={44}
               color="rgba(14,77,58,0.2)"
@@ -425,9 +433,9 @@ export default function HomeScreen() {
           onPress={() => nav.navigate('Essentials')}
         >
           <View style={styles.flex}>
-            <Text style={styles.essentialsTitle}>Kalimas & Duas</Text>
+            <Text style={styles.essentialsTitle}>{tr('Kalimas & Duas')}</Text>
             <Text style={styles.essentialsSub}>
-              Learn, recite and share every day
+              {tr('Learn, recite and share every day')}
             </Text>
           </View>
           <ChevronRight size={20} color={colors.goldLight} />
@@ -435,7 +443,7 @@ export default function HomeScreen() {
         <View style={styles.essentialsRow}>
           {(
             [
-              ['kalimas', '6 Kalimas', 'چھ کلمے'],
+              ['kalimas', 'Kalma', 'کلمہ'],
               ['kareema', 'Ayat-e-Kareema', 'آیتِ کریمہ'],
               ['qunoot', 'Dua-e-Qunoot', 'دعائے قنوت'],
             ] as const
@@ -445,9 +453,11 @@ export default function HomeScreen() {
               style={styles.essentialsChip}
               onPress={() => nav.navigate('Essentials', { section })}
             >
-              <Text style={styles.essentialsChipUr}>{ur}</Text>
+              {tr(en) !== ur && (
+                <Text style={styles.essentialsChipUr}>{ur}</Text>
+              )}
               <Text style={styles.essentialsChipEn} numberOfLines={1}>
-                {en}
+                {tr(en)}
               </Text>
             </Pressable>
           ))}
@@ -462,12 +472,14 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 120, gap: 14 },
   flex: { flex: 1 },
   header: { alignItems: 'center', gap: 2 },
+  headerLanguage: { position: 'absolute', left: 0, top: 2, zIndex: 1 },
   headerBtn: { position: 'absolute', right: 0, top: 6 },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    maxWidth: '80%',
+    // room for the language menu and bookmark on either side
+    maxWidth: '60%',
   },
   locBanner: {
     flexDirection: 'row',
@@ -496,6 +508,18 @@ const styles = StyleSheet.create({
     height: 170,
     opacity: 0.35,
   },
+  heroPressed: { opacity: 0.92, transform: [{ scale: 0.98 }] },
+  heroCalendar: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   heroDate: { color: colors.white, fontSize: 13, fontWeight: '600' },
   heroTime: {
     color: colors.white,
@@ -512,27 +536,12 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   heroNextTitle: { color: colors.white, fontSize: 15, fontWeight: '700' },
-  heroNextSub: { color: 'rgba(255,255,255,0.85)', fontSize: 13 },
-
-  strip: {
-    flexDirection: 'row',
-    backgroundColor: colors.sand,
-    borderRadius: radius.md,
-    padding: 6,
-    borderWidth: 1,
-    borderColor: colors.sandDark,
+  heroNextSub: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 13,
+    // digits of one width, so the text holds still as the seconds run
+    fontVariant: ['tabular-nums'],
   },
-  stripItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  stripActive: { backgroundColor: colors.sageLight },
-  stripName: { fontSize: 11, color: '#8C7248', fontWeight: '600' },
-  stripTime: { fontSize: 11, color: '#8C7248', textAlign: 'center' },
-  stripTextActive: { color: colors.green, fontWeight: '800' },
 
   ayahCard: {
     backgroundColor: colors.greenMid,
@@ -629,7 +638,7 @@ const styles = StyleSheet.create({
   progressNamaz: { color: '#7FD1A8' },
   progressQuran: { color: colors.goldLight },
   progressTasbih: { color: colors.orange },
-  tiles: { flexDirection: 'row', gap: 10 },
+  tiles: { flexDirection: 'row', gap: 8 },
   tile: {
     flex: 1,
     alignItems: 'center',
@@ -639,6 +648,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingVertical: 14,
+    paddingHorizontal: 3,
   },
   tileIcon: {
     width: 48,

@@ -47,6 +47,7 @@ import {
   urduNumber,
   wordAt,
 } from '../mushaf';
+import { tr } from '../i18n';
 import { Rule, TAJWEED, tajweedSegments } from '../tajweed';
 import TajweedText from '../components/TajweedText';
 import { JUZ, paraOfPage } from '../juz';
@@ -465,14 +466,14 @@ export default function MushafScreen({ navigation, route }: Props) {
         <View style={styles.headerMid}>
           <Text style={styles.headerTitle}>{info.surahName}</Text>
           <Text style={styles.headerSub}>
-            Para {paraOfPage(page)} · 16 Line Quran
+            {tr('Chapter {n}', { n: paraOfPage(page) })} · {tr('16 Line Quran')}
           </Text>
         </View>
         <Pressable
           hitSlop={10}
           onPress={() => update({ mushafTajweed: !tajweed })}
           style={[styles.zoomToggle, tajweed && styles.zoomToggleOn]}
-          accessibilityLabel="Tajweed colours"
+          accessibilityLabel={tr('Tajweed colours')}
         >
           <Palette size={20} color={tajweed ? colors.white : colors.text} />
         </Pressable>
@@ -603,7 +604,7 @@ export default function MushafScreen({ navigation, route }: Props) {
             size={22}
             color={page >= TOTAL_PAGES ? colors.border : colors.green}
           />
-          <Text style={styles.turnText}>Next</Text>
+          <Text style={styles.turnText}>{tr('Next')}</Text>
         </Pressable>
         <Text style={styles.footerText}>
           {page} / {TOTAL_PAGES}
@@ -614,7 +615,7 @@ export default function MushafScreen({ navigation, route }: Props) {
           disabled={page <= 1}
           onPress={() => goTo(page - 1)}
         >
-          <Text style={styles.turnText}>Previous</Text>
+          <Text style={styles.turnText}>{tr('Previous')}</Text>
           <ChevronRight
             size={22}
             color={page <= 1 ? colors.border : colors.green}
@@ -629,7 +630,7 @@ export default function MushafScreen({ navigation, route }: Props) {
       >
         <View style={[styles.modal, { paddingTop: insets.top + 8 }]}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Index</Text>
+            <Text style={styles.modalTitle}>{tr('Index')}</Text>
             <Pressable hitSlop={12} onPress={() => setIndexOpen(false)}>
               <X size={24} color={colors.text} />
             </Pressable>
@@ -644,7 +645,7 @@ export default function MushafScreen({ navigation, route }: Props) {
                 <Text
                   style={[styles.segText, indexMode === m && styles.segTextOn]}
                 >
-                  {m === 'surah' ? 'Surah' : 'Para · Juz'}
+                  {m === 'surah' ? tr('Surah') : tr('Chapter')}
                 </Text>
               </Pressable>
             ))}
@@ -664,7 +665,9 @@ export default function MushafScreen({ navigation, route }: Props) {
                   >
                     <Text style={styles.surahNum}>{item.n}</Text>
                     <Text style={styles.surahEn}>{item.name}</Text>
-                    <Text style={styles.surahPage}>p. {item.page}</Text>
+                    <Text style={styles.surahPage}>
+                      {tr('p. {n}', { n: item.page })}
+                    </Text>
                     <Text style={styles.surahAr}>{item.arabic}</Text>
                   </Pressable>
                 );
@@ -687,7 +690,7 @@ export default function MushafScreen({ navigation, route }: Props) {
                   <Text style={styles.surahNum}>{item}</Text>
                   <Text style={styles.surahEn}>{surahEnglishName(item)}</Text>
                   <Text style={styles.surahPage}>
-                    p. {surahStartPage(item)}
+                    {tr('p. {n}', { n: surahStartPage(item) })}
                   </Text>
                   <Text style={styles.surahAr}>{surahArabicName(item)}</Text>
                 </Pressable>

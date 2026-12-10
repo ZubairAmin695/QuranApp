@@ -10,6 +10,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ArrowRight, BookOpen, Info, Moon } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import type { RootStackParamList } from '../navigation';
 import { colors, radius, shadow } from '../theme';
@@ -18,7 +19,7 @@ export default function QuranFormatsScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Quran Format" />
+      <ScreenHeader title={tr('Quran Format')} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <View style={styles.heroTop}>
@@ -27,16 +28,17 @@ export default function QuranFormatsScreen() {
             </View>
             <Moon size={20} color={colors.goldLight} fill={colors.goldLight} />
           </View>
-          <Text style={styles.heroTitle}>Al Quran</Text>
+          <Text style={styles.heroTitle}>{tr('Al Quran')}</Text>
           <Text style={styles.heroText}>
-            Read the Quran in a simple text format with English and Urdu
-            translation, and listen to every ayah.
+            {tr(
+              'Read the Quran in a simple text format with English and Urdu translation, and listen to every ayah.',
+            )}
           </Text>
           <Pressable
             style={styles.readBtn}
             onPress={() => nav.navigate('Surahs')}
           >
-            <Text style={styles.readText}>Read Now</Text>
+            <Text style={styles.readText}>{tr('Read Now')}</Text>
             <ArrowRight size={16} color={colors.green} />
           </Pressable>
           <Image
@@ -52,29 +54,30 @@ export default function QuranFormatsScreen() {
               style={styles.badgeImg}
             />
             <View style={styles.lineBadge}>
-              <Text style={styles.lineBadgeText}>16 LINES</Text>
+              <Text style={styles.lineBadgeText}>{tr('16 LINES')}</Text>
             </View>
           </View>
           <View style={styles.flex}>
-            <Text style={styles.formatTitle}>16 Line Quran</Text>
+            <Text style={styles.formatTitle}>{tr('16 Line Quran')}</Text>
             <Text style={styles.formatText}>
-              Traditional Indo-Pak 16-line layout (Taj Company), 548 pages.
+              {tr(
+                'Traditional Indo-Pak 16-line layout (Taj Company), 548 pages.',
+              )}
             </Text>
           </View>
           <View style={styles.soon}>
-            <Text style={styles.soonText}>Open</Text>
+            <Text style={styles.soonText}>{tr('Open')}</Text>
           </View>
         </Pressable>
 
         <View style={styles.about}>
           <Info size={20} color={colors.gold} />
           <View style={styles.flex}>
-            <Text style={styles.aboutTitle}>About Quran Formats</Text>
+            <Text style={styles.aboutTitle}>{tr('About Quran Formats')}</Text>
             <Text style={styles.aboutText}>
-              Different layouts suit different reading habits. The whole Quran
-              with Urdu and English translation is built into the app, so you
-              can read it without internet. Only recitation audio needs a
-              connection.
+              {tr(
+                'Different layouts suit different reading habits. The whole Quran with Urdu and English translation is built into the app, so you can read it without internet. Only recitation audio needs a connection.',
+              )}
             </Text>
           </View>
         </View>

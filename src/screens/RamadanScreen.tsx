@@ -15,12 +15,16 @@ import {
   Sunrise,
   Sunset,
 } from 'lucide-react-native';
+import { isRtl, tr, weekdayName } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { fetchRamadan, RamadanDay } from '../api';
+import type { Fiqh } from '../prayerCalc';
 import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
 import { formatRemaining, to12h, useNow } from '../time';
 import { usePrayerPlace, usePrayerTimes } from '../usePrayerTimes';
+
+const FIQHS: Fiqh[] = ['hanafi', 'jafria'];
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
@@ -32,13 +36,14 @@ function at(hhmm: string, day: Date) {
 }
 
 export default function RamadanScreen() {
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const { day: today } = usePrayerTimes();
   const place = usePrayerPlace();
   const now = useNow(30000);
   const [days, setDays] = useState<RamadanDay[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const fiqh = settings.ramadanFiqh;
   const listRef = useRef<FlatList<RamadanDay>>(null);
 
   // This year's Ramadan, or next year's once this one has passed.
@@ -50,11 +55,16 @@ export default function RamadanScreen() {
     if (!hijriYear) {
       return;
     }
+    let stale = false;
     setError(null);
-    fetchRamadan(place, hijriYear).then(setDays, e =>
-      setError(String(e.message ?? e)),
+    fetchRamadan(place, hijriYear, fiqh).then(
+      d => !stale && setDays(d),
+      e => !stale && setError(String(e.message ?? e)),
     );
-  }, [hijriYear, place]);
+    return () => {
+      stale = true;
+    };
+  }, [hijriYear, place, fiqh]);
 
   const status = useMemo(() => {
     if (!days?.length) {
@@ -66,13 +76,16 @@ export default function RamadanScreen() {
       const iftar = at(todayRow.iftar, todayRow.date);
       const next =
         now < sehri
-          ? { label: 'Sehri ends in', ms: sehri.getTime() - now.getTime() }
+          ? {
+              label: 'Sehri ends in {time}',
+              ms: sehri.getTime() - now.getTime(),
+            }
           : now < iftar
-          ? { label: 'Iftar in', ms: iftar.getTime() - now.getTime() }
+          ? { label: 'Iftar in {time}', ms: iftar.getTime() - now.getTime() }
           : null;
       return {
         row: todayRow,
-        badge: `${ordinal(todayRow.day)} Day of Ramadan`,
+        badge: tr('Day {n} of Ramadan', { n: todayRow.day }),
         next,
       };
     }
@@ -81,23 +94,26 @@ export default function RamadanScreen() {
       const d = Math.ceil((first.date.getTime() - now.getTime()) / 86400000);
       return {
         row: first,
-        badge: `Ramadan starts in ${d} day${d === 1 ? '' : 's'}`,
+        badge:
+          d === 1
+            ? tr('Ramadan starts in 1 day')
+            : tr('Ramadan starts in {n} days', { n: d }),
         next: null,
       };
     }
     return {
       row: days[days.length - 1],
-      badge: 'Ramadan has ended',
+      badge: tr('Ramadan has ended'),
       next: null,
     };
   }, [days, now]);
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Ramadan Calendar" back />
+      <ScreenHeader title={tr('Ramadan Calendar')} back />
       {error ? (
         <Text style={styles.muted}>
-          Could not load the Ramadan timetable: {error}
+          {tr('Could not load the Ramadan timetable: {error}', { error })}
         </Text>
       ) : !days || !status ? (
         <ActivityIndicator
@@ -113,18 +129,38 @@ export default function RamadanScreen() {
           contentContainerStyle={styles.content}
           ListHeaderComponent={
             <>
+              <View style={styles.seg}>
+                {FIQHS.map(f => (
+                  <Pressable
+                    key={f}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: fiqh === f }}
+                    onPress={() => update({ ramadanFiqh: f })}
+                    style={[styles.segItem, fiqh === f && styles.segOn]}
+                  >
+                    <Text
+                      style={[styles.segText, fiqh === f && styles.segTextOn]}
+                    >
+                      {f === 'hanafi' ? tr('Fiqa Hanafi') : tr('Fiqa Jafria')}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
               <View style={styles.hero}>
                 <View style={styles.loc}>
                   <MapPin size={14} color={colors.goldLight} />
                   <Text style={styles.locText}>
-                    {settings.city.toUpperCase()}
+                    {tr(settings.city).toUpperCase()}
                   </Text>
                 </View>
                 <Text style={styles.heroDate}>
-                  {status.row.weekday}, {status.row.gregorian}
+                  {weekdayName(status.row.date.getDay())},{' '}
+                  {status.row.gregorian}
                 </Text>
                 <View style={styles.heroTitleRow}>
-                  <Text style={styles.heroTitle}>Ramadan - {hijriYear}</Text>
+                  <Text style={styles.heroTitle}>
+                    {tr('Ramadan')} - {hijriYear}
+                  </Text>
                   <Moon
                     size={44}
                     color={colors.goldLight}
@@ -138,7 +174,7 @@ export default function RamadanScreen() {
                   <View style={styles.box}>
                     <View style={styles.boxLabelRow}>
                       <Sunrise size={14} color={colors.goldLight} />
-                      <Text style={styles.boxLabel}>Sehri</Text>
+                      <Text style={styles.boxLabel}>{tr('Sehri')}</Text>
                     </View>
                     <Text style={styles.boxTime}>
                       {to12h(status.row.sehri)}
@@ -147,7 +183,7 @@ export default function RamadanScreen() {
                   <View style={styles.box}>
                     <View style={styles.boxLabelRow}>
                       <Sunset size={14} color={colors.goldLight} />
-                      <Text style={styles.boxLabel}>Iftar</Text>
+                      <Text style={styles.boxLabel}>{tr('Iftar')}</Text>
                     </View>
                     <Text style={styles.boxTime}>
                       {to12h(status.row.iftar)}
@@ -156,15 +192,17 @@ export default function RamadanScreen() {
                 </View>
                 {status.next && (
                   <Text style={styles.countdown}>
-                    {status.next.label} {formatRemaining(status.next.ms)}
+                    {tr(status.next.label, {
+                      time: formatRemaining(status.next.ms),
+                    })}
                   </Text>
                 )}
                 <Pressable
                   style={styles.more}
                   onPress={() => setExpanded(e => !e)}
                 >
-                  <Text style={styles.moreText}>
-                    {expanded ? 'SHOW LESS' : 'SHOW MORE'}
+                  <Text style={[styles.moreText, isRtl() && styles.joined]}>
+                    {expanded ? tr('SHOW LESS') : tr('SHOW MORE')}
                   </Text>
                   {expanded ? (
                     <ChevronUp size={14} color={colors.white} />
@@ -174,15 +212,30 @@ export default function RamadanScreen() {
                 </Pressable>
                 {expanded && (
                   <Text style={styles.note}>
-                    Sehri time is the start of Fajr — stop eating a few minutes
-                    before it.{' '}
-                    {today?.method ? `Calculation: ${today.method}. ` : ''}
-                    The actual start of Ramadan depends on moon sighting and may
-                    differ by a day.
+                    {status.row.jafria === 'tenMinutes'
+                      ? tr(
+                          'Fiqa Jafria: Sehri ends 10 minutes earlier and Iftar is 10 minutes later than Fiqa Hanafi.',
+                        )
+                      : tr(
+                          'Sehri time is the start of Fajr — stop eating a few minutes before it.',
+                        )}{' '}
+                    {today?.method
+                      ? `${tr('Calculation: {method}.', {
+                          method:
+                            status.row.jafria === 'qum'
+                              ? 'Shia Ithna-Ashari, Leva Institute, Qum'
+                              : today.method,
+                        })} `
+                      : ''}
+                    {tr(
+                      'The actual start of Ramadan depends on moon sighting and may differ by a day.',
+                    )}
                   </Text>
                 )}
               </View>
-              <Text style={styles.section}>Complete Ramadan Timetable</Text>
+              <Text style={styles.section}>
+                {tr('Complete Ramadan Timetable')}
+              </Text>
             </>
           }
           renderItem={({ item }) => {
@@ -191,26 +244,26 @@ export default function RamadanScreen() {
               <View style={[styles.row, isToday && styles.rowToday]}>
                 <View style={styles.rowDate}>
                   <Text style={styles.weekday}>
-                    {item.weekday.slice(0, 3).toUpperCase()}
+                    {weekdayName(item.date.getDay()).toUpperCase()}
                   </Text>
                   <Text style={styles.small}>{item.gregorian.slice(0, 5)}</Text>
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.rowTitle}>
-                    {String(item.day).padStart(2, '0')} Ramadan
+                    {String(item.day).padStart(2, '0')} {tr('Ramadan')}
                   </Text>
                 </View>
                 <View style={styles.timeCol}>
                   <Text style={styles.time}>
                     {to12h(item.sehri).replace(/ [AP]M/, '')}
                   </Text>
-                  <Text style={styles.small}>Sehri</Text>
+                  <Text style={styles.small}>{tr('Sehri')}</Text>
                 </View>
                 <View style={styles.timeCol}>
                   <Text style={styles.time}>
                     {to12h(item.iftar).replace(/ [AP]M/, '')}
                   </Text>
-                  <Text style={styles.small}>Iftar</Text>
+                  <Text style={styles.small}>{tr('Iftar')}</Text>
                 </View>
               </View>
             );
@@ -221,18 +274,35 @@ export default function RamadanScreen() {
   );
 }
 
-function ordinal(n: number) {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   loading: { marginTop: 60 },
   muted: { color: colors.muted, textAlign: 'center', margin: 24 },
   content: { padding: 16, paddingBottom: 40, gap: 8 },
   flex: { flex: 1 },
+  seg: {
+    flexDirection: 'row',
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 4,
+    marginBottom: 12,
+  },
+  segItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: radius.md - 4,
+  },
+  segOn: { backgroundColor: colors.green },
+  segText: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    fontWeight: '700',
+    color: colors.text,
+  },
+  segTextOn: { color: colors.white },
   hero: {
     backgroundColor: colors.green,
     borderRadius: radius.lg,
@@ -302,6 +372,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
   },
+  // wide spacing would pull joined Urdu/Arabic letters apart
+  joined: { letterSpacing: 0 },
   moreText: {
     color: colors.white,
     fontSize: 11,

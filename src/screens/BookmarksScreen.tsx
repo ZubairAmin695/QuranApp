@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Bookmark, Trash2 } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { useBookmarks } from '../bookmarks';
 import type { RootStackParamList } from '../navigation';
@@ -14,12 +15,14 @@ export default function BookmarksScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Bookmarks" back />
+      <ScreenHeader title={tr('Bookmarks')} back />
       {!bookmarks.length ? (
         <View style={styles.center}>
           <Bookmark size={40} color={colors.sage} />
           <Text style={styles.muted}>
-            No bookmarks yet. Tap the bookmark icon on any ayah to save it here.
+            {tr(
+              'No bookmarks yet. Tap the bookmark icon on any ayah to save it here.',
+            )}
           </Text>
         </View>
       ) : (

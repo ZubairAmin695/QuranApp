@@ -10,6 +10,7 @@ import {
 import Video from 'react-native-video';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Pause, Play, Repeat, Share2, Square } from 'lucide-react-native';
+import { tr } from '../i18n';
 import { shareText } from '../share';
 import ScreenHeader from '../components/ScreenHeader';
 import { chapter, duaAudioUrl } from '../duas';
@@ -65,7 +66,7 @@ export default function DuaChapterScreen({ route }: Props) {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Masnoon Dua" back />
+      <ScreenHeader title={tr('Masnoon Dua')} back />
       <FlatList
         data={c.duas}
         keyExtractor={(_, i) => String(i)}
@@ -104,7 +105,7 @@ export default function DuaChapterScreen({ route }: Props) {
                   <Play size={14} color={colors.green} fill={colors.green} />
                 )}
                 <Text style={styles.playAllText}>
-                  {playAll && current ? 'Stop' : 'Play all'}
+                  {playAll && current ? tr('Stop') : tr('Play all')}
                 </Text>
               </Pressable>
             )}
@@ -121,7 +122,7 @@ export default function DuaChapterScreen({ route }: Props) {
                 <View style={styles.topRight}>
                   <Pressable
                     hitSlop={10}
-                    accessibilityLabel="Share dua"
+                    accessibilityLabel={tr('Share dua')}
                     onPress={() =>
                       shareText({
                         title: c.title,
@@ -145,7 +146,9 @@ export default function DuaChapterScreen({ route }: Props) {
                       hitSlop={10}
                       style={styles.playBtn}
                       onPress={() => play(index, false)}
-                      accessibilityLabel={active && !paused ? 'Pause' : 'Play'}
+                      accessibilityLabel={
+                        active && !paused ? tr('Pause') : tr('Play')
+                      }
                     >
                       {active && loading ? (
                         <ActivityIndicator size="small" color={colors.white} />
@@ -192,8 +195,11 @@ export default function DuaChapterScreen({ route }: Props) {
           />
           <View style={styles.player}>
             <Text style={styles.playerText} numberOfLines={1}>
-              Dua {playing! + 1} of {c.duas.length}
-              {playAll ? ' · Playing all' : ''}
+              {tr('Dua {n} of {total}', {
+                n: playing! + 1,
+                total: c.duas.length,
+              })}
+              {playAll ? ` · ${tr('Playing all')}` : ''}
             </Text>
             <Pressable hitSlop={10} onPress={() => setPaused(p => !p)}>
               {paused ? (
@@ -211,7 +217,7 @@ export default function DuaChapterScreen({ route }: Props) {
       {failed && !current && (
         <Pressable style={styles.player} onPress={() => setFailed(false)}>
           <Text style={styles.playerText}>
-            Could not play the audio. Check your internet connection.
+            {tr('Could not play the audio. Check your internet connection.')}
           </Text>
         </Pressable>
       )}

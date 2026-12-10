@@ -16,6 +16,7 @@ import {
   Users,
   Utensils,
 } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { categories, duaOfTheDay } from '../duas';
 import type { RootStackParamList } from '../navigation';
@@ -40,9 +41,9 @@ export default function DuasScreen() {
   const today = duaOfTheDay();
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Masnoon Dua" back />
+      <ScreenHeader title={tr('Masnoon Dua')} back />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.section}>Daily Reflection 🌿</Text>
+        <Text style={styles.section}>{tr('Daily Reflection')} 🌿</Text>
         <View style={styles.dayCard}>
           <View style={styles.dayTop}>
             <Text style={styles.dayArabic} numberOfLines={2}>
@@ -56,9 +57,9 @@ export default function DuasScreen() {
           </View>
           <View style={styles.dayBottom}>
             <View style={styles.flex}>
-              <Text style={styles.dayLabel}>Dua of the Day</Text>
+              <Text style={styles.dayLabel}>{tr('Dua of the Day')}</Text>
               <Text style={styles.daySub}>
-                A blessed start to your journey.
+                {tr('A blessed start to your journey.')}
               </Text>
             </View>
             <Pressable
@@ -67,12 +68,12 @@ export default function DuasScreen() {
                 nav.navigate('DuaChapter', { id: today.chapter.id })
               }
             >
-              <Text style={styles.readText}>Read Now</Text>
+              <Text style={styles.readText}>{tr('Read Now')}</Text>
             </Pressable>
           </View>
         </View>
 
-        <Text style={styles.section}>Categories</Text>
+        <Text style={styles.section}>{tr('Categories')}</Text>
         <View style={styles.grid}>
           {categories.map(c => {
             const Icon = ICONS[c.key] ?? Sparkles;
@@ -85,10 +86,12 @@ export default function DuasScreen() {
                 <View style={styles.tileArt}>
                   <Icon size={34} color={colors.white} />
                 </View>
-                <Text style={styles.tileTitle}>{c.title}</Text>
-                <Text style={styles.tileUr}>{c.titleUr}</Text>
+                <Text style={styles.tileTitle}>{tr(c.title)}</Text>
+                {tr(c.title) !== c.titleUr && (
+                  <Text style={styles.tileUr}>{c.titleUr}</Text>
+                )}
                 <View style={styles.explore}>
-                  <Text style={styles.exploreText}>Explore</Text>
+                  <Text style={styles.exploreText}>{tr('Explore')}</Text>
                   <ArrowRight size={12} color={colors.white} />
                 </View>
               </Pressable>

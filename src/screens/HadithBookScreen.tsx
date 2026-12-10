@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Share2 } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { fetchBukhariBook, Hadith } from '../api';
 import type { RootStackParamList } from '../navigation';
@@ -62,9 +63,11 @@ export default function HadithBookScreen({ route }: Props) {
       <ScreenHeader title={`${book}. ${title}`} back right={toggles} />
       {error ? (
         <View style={styles.center}>
-          <Text style={styles.muted}>Could not load this book: {error}</Text>
+          <Text style={styles.muted}>
+            {tr('Could not load this book: {error}', { error })}
+          </Text>
           <Pressable style={styles.btn} onPress={load}>
-            <Text style={styles.btnText}>Retry</Text>
+            <Text style={styles.btnText}>{tr('Retry')}</Text>
           </Pressable>
         </View>
       ) : !hadiths ? (
@@ -82,12 +85,16 @@ export default function HadithBookScreen({ route }: Props) {
           renderItem={({ item }) => (
             <View style={styles.card}>
               <View style={styles.numRow}>
-                <Text style={styles.num}>Hadith {item.number}</Text>
+                <Text style={styles.num}>
+                  {tr('Hadith')} {item.number}
+                </Text>
                 <View style={styles.refRow}>
-                  <Text style={styles.ref}>Bukhari {item.number}</Text>
+                  <Text style={styles.ref}>
+                    {tr('Bukhari')} {item.number}
+                  </Text>
                   <Pressable
                     hitSlop={10}
-                    accessibilityLabel="Share hadith"
+                    accessibilityLabel={tr('Share hadith')}
                     onPress={() =>
                       shareText({
                         arabic: item.arabic,

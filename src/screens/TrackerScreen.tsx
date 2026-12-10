@@ -24,6 +24,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react-native';
+import { monthName, monthShort, tr, weekdayLetter, weekdayName } from '../i18n';
 import ReportSheet from '../components/ReportSheet';
 import ScreenHeader from '../components/ScreenHeader';
 import {
@@ -76,22 +77,6 @@ const TABS: { key: TrackerTab; label: string }[] = [
   { key: 'tasbih', label: 'Tasbih' },
 ];
 
-const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 type Range = 'week' | 'month';
 
 /** the days a chart covers: the last 7, or this calendar month so far */
@@ -109,13 +94,12 @@ function rangeDays(range: Range): Date[] {
 
 const barLabel = (d: Date, range: Range) =>
   range === 'week'
-    ? WEEKDAY[d.getDay()][0]
+    ? weekdayLetter(d.getDay())
     : d.getDate() === 1 || d.getDate() % 5 === 0
     ? String(d.getDate())
     : '';
 
-const shortDate = (d: Date) =>
-  `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+const shortDate = (d: Date) => `${d.getDate()} ${monthShort(d.getMonth())}`;
 
 export default function TrackerScreen({ route, navigation }: Props) {
   const [tab, setTab] = useState<TrackerTab>(route.params?.tab ?? 'today');
@@ -126,17 +110,17 @@ export default function TrackerScreen({ route, navigation }: Props) {
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="My Progress"
+        title={tr('My Progress')}
         back
         right={
           <Pressable
             hitSlop={10}
             style={styles.reportBtn}
             onPress={() => setReport(true)}
-            accessibilityLabel="Create a PDF report"
+            accessibilityLabel={tr('Create a PDF report')}
           >
             <FileText size={16} color={colors.white} />
-            <Text style={styles.reportBtnText}>Report</Text>
+            <Text style={styles.reportBtnText}>{tr('Report')}</Text>
           </Pressable>
         }
       />
@@ -149,7 +133,7 @@ export default function TrackerScreen({ route, navigation }: Props) {
             style={[styles.tab, tab === t.key && styles.tabOn]}
           >
             <Text style={[styles.tabText, tab === t.key && styles.tabTextOn]}>
-              {t.label}
+              {tr(t.label)}
             </Text>
           </Pressable>
         ))}
@@ -237,7 +221,7 @@ function RangeToggle({
           style={[styles.toggleBtn, range === r && styles.toggleOn]}
         >
           <Text style={[styles.toggleText, range === r && styles.toggleTextOn]}>
-            {r === 'week' ? 'Week' : 'Month'}
+            {r === 'week' ? tr('Week') : tr('Month')}
           </Text>
         </Pressable>
       ))}
@@ -268,8 +252,8 @@ function StreakCard({
   title,
   current,
   best,
-  unit = ['day', 'days'],
-  bestLabel = 'Best',
+  unit = [tr('day'), tr('days')],
+  bestLabel = tr('Best'),
 }: {
   Icon: typeof Flame;
   color: string;
@@ -386,16 +370,20 @@ function TodayTab({
           ]}
         />
         <View style={styles.heroLegend}>
-          <Text style={styles.heroTitle}>Today</Text>
-          <RingRow color={C.ringNamaz} label="Namaz" value={`${prayed}/5`} />
+          <Text style={styles.heroTitle}>{tr('Today')}</Text>
+          <RingRow
+            color={C.ringNamaz}
+            label={tr('Namaz')}
+            value={`${prayed}/5`}
+          />
           <RingRow
             color={C.ringQuran}
-            label="Quran"
-            value={`${pages}/${t.goals.pages} pages`}
+            label={tr('Quran')}
+            value={tr('{n} pages', { n: `${pages}/${t.goals.pages}` })}
           />
           <RingRow
             color={C.ringTasbih}
-            label="Tasbih"
+            label={tr('Tasbih')}
             value={`${tas}/${t.goals.tasbih}`}
           />
         </View>
@@ -406,21 +394,21 @@ function TodayTab({
         <StreakCard
           Icon={Flame}
           color={C.namaz}
-          title="Namaz"
+          title={tr('Namaz')}
           current={sNamaz.current}
           best={sNamaz.best}
         />
         <StreakCard
           Icon={BookOpen}
           color={C.quran}
-          title="Quran"
+          title={tr('Quran')}
           current={sQuran.current}
           best={sQuran.best}
         />
         <StreakCard
           Icon={CircleDot}
           color={C.tasbih}
-          title="Tasbih goal"
+          title={tr('Tasbih goal')}
           current={sTasbih.current}
           best={sTasbih.best}
         />
@@ -429,7 +417,9 @@ function TodayTab({
       {/* daily check */}
       <Card
         title={
-          isToday ? 'Daily check · Namaz' : `Namaz · ${shortDate(selected)}`
+          isToday
+            ? tr('Daily check · Namaz')
+            : `${tr('Namaz')} · ${shortDate(selected)}`
         }
       >
         <View style={styles.weekStrip}>
@@ -444,7 +434,7 @@ function TodayTab({
                 style={[styles.dayChip, on && styles.dayChipOn]}
               >
                 <Text style={[styles.dayName, on && styles.dayTextOn]}>
-                  {WEEKDAY[d.getDay()]}
+                  {weekdayName(d.getDay())}
                 </Text>
                 <Text style={[styles.dayNum, on && styles.dayTextOn]}>
                   {d.getDate()}
@@ -473,15 +463,15 @@ function TodayTab({
           return (
             <View key={s} style={styles.prayerRow}>
               <View style={styles.flex}>
-                <Text style={styles.prayerName}>{s}</Text>
+                <Text style={styles.prayerName}>{tr(s)}</Text>
                 <Text style={styles.prayerTime}>
                   {isToday && times
                     ? ready
                       ? to12h(times.timings[s])
-                      : `Upcoming · ${to12h(times.timings[s])}`
+                      : `${tr('Upcoming')} · ${to12h(times.timings[s])}`
                     : st
-                    ? STATUS_LABEL[st]
-                    : 'Not recorded'}
+                    ? tr(STATUS_LABEL[st])
+                    : tr('Not recorded')}
                 </Text>
               </View>
               <StatusButtons
@@ -494,9 +484,9 @@ function TodayTab({
         })}
         <Legend
           items={[
-            { label: 'On time', color: C.ontime },
-            { label: 'Late', color: C.late },
-            { label: 'Missed (adds to qaza)', color: C.missed },
+            { label: tr('On time'), color: C.ontime },
+            { label: tr('Late'), color: C.late },
+            { label: tr('Missed (adds to qaza)'), color: C.missed },
           ]}
         />
       </Card>
@@ -505,16 +495,18 @@ function TodayTab({
       <View style={styles.quickRow}>
         <Pressable style={styles.quick} onPress={openQuran}>
           <BookOpen size={22} color={colors.green} />
-          <Text style={styles.quickTitle}>Read Quran</Text>
+          <Text style={styles.quickTitle}>{tr('Read Quran')}</Text>
           <Text style={styles.quickSub}>
-            {Math.round((t.khatam.read.length / TOTAL_PAGES) * 100)}% of khatam
+            {tr('{n}% of khatam', {
+              n: Math.round((t.khatam.read.length / TOTAL_PAGES) * 100),
+            })}
           </Text>
         </Pressable>
         <Pressable style={styles.quick} onPress={openTasbih}>
           <CircleDot size={22} color={C.tasbih} />
-          <Text style={styles.quickTitle}>Tasbih</Text>
+          <Text style={styles.quickTitle}>{tr('Tasbih')}</Text>
           <Text style={styles.quickSub}>
-            {Math.max(0, t.goals.tasbih - tas)} left today
+            {tr('{n} left today', { n: Math.max(0, t.goals.tasbih - tas) })}
           </Text>
         </Pressable>
       </View>
@@ -631,14 +623,14 @@ function NamazTab({
   return (
     <>
       <Card
-        title={range === 'week' ? 'Last 7 days' : 'This month'}
+        title={range === 'week' ? tr('Last 7 days') : tr('This month')}
         right={<RangeToggle range={range} setRange={setRange} />}
       >
         <View style={styles.statsRow}>
-          <Stat value={`${prayedPct}%`} label="Prayed" />
-          <Stat value={onTime} label="On time" color={C.ontime} />
-          <Stat value={late} label="Late" color={C.late} />
-          <Stat value={missed} label="Missed" color={C.missed} />
+          <Stat value={`${prayedPct}%`} label={tr('Prayed')} />
+          <Stat value={onTime} label={tr('On time')} color={C.ontime} />
+          <Stat value={late} label={tr('Late')} color={C.late} />
+          <Stat value={missed} label={tr('Missed')} color={C.missed} />
         </View>
         <BarChart
           max={5}
@@ -663,14 +655,14 @@ function NamazTab({
         />
         <Legend
           items={[
-            { label: 'On time', color: C.ontime },
-            { label: 'Late', color: C.late },
-            { label: 'Missed', color: C.missed },
+            { label: tr('On time'), color: C.ontime },
+            { label: tr('Late'), color: C.late },
+            { label: tr('Missed'), color: C.missed },
           ]}
         />
       </Card>
 
-      <Card title="Each prayer">
+      <Card title={tr('Each prayer')}>
         {SALAH.map(sal => {
           const done = logs.filter(
             l => l?.p?.[sal] === 'ontime' || l?.p?.[sal] === 'late',
@@ -678,7 +670,7 @@ function NamazTab({
           return (
             <HBar
               key={sal}
-              label={sal}
+              label={tr(sal)}
               value={`${done}/${daysIn.length}`}
               progress={done / daysIn.length}
               color={C.namaz}
@@ -691,7 +683,7 @@ function NamazTab({
         <StreakCard
           Icon={Flame}
           color={C.namaz}
-          title="All 5 prayers"
+          title={tr('All 5 prayers')}
           current={s.current}
           best={s.best}
         />
@@ -699,17 +691,19 @@ function NamazTab({
           Icon={Trophy}
           color={C.late}
           title={
-            range === 'week' ? 'Qaza made up (7d)' : 'Qaza made up (month)'
+            range === 'week'
+              ? tr('Qaza made up (7d)')
+              : tr('Qaza made up (month)')
           }
           current={qazaMade}
           best={qazaMadeAll}
-          unit={['prayer', 'prayers']}
-          bestLabel="All time"
+          unit={[tr('prayer'), tr('prayers')]}
+          bestLabel={tr('All time')}
         />
       </View>
 
       <Card
-        title={`${MONTHS[month.m]} ${month.y}`}
+        title={`${monthName(month.m)} ${month.y}`}
         right={
           <View style={styles.monthNav}>
             <Pressable hitSlop={10} onPress={() => shiftMonth(-1)}>
@@ -733,15 +727,19 @@ function NamazTab({
           onPressDay={editDay}
         />
         <Text style={styles.note}>
-          Darker = more prayers prayed. Tap a day to record or change it.
+          {tr(
+            'Darker = more prayers prayed. Tap a day to record or change it.',
+          )}
         </Text>
       </Card>
 
       <Card
-        title="Qaza namaz"
+        title={tr('Qaza namaz')}
         right={
           <Pressable onPress={() => setEditing(e => !e)} hitSlop={8}>
-            <Text style={styles.link}>{editing ? 'Done' : 'Edit counts'}</Text>
+            <Text style={styles.link}>
+              {editing ? tr('Done') : tr('Edit counts')}
+            </Text>
           </Pressable>
         }
       >
@@ -754,17 +752,18 @@ function NamazTab({
             track={`${C.missed}33`}
           >
             <Text style={styles.qazaBig}>{qazaTotal}</Text>
-            <Text style={styles.qazaSmall}>owed</Text>
+            <Text style={styles.qazaSmall}>{tr('owed')}</Text>
           </Ring>
           <Text style={styles.qazaHint}>
-            {qazaMadeAll} made up so far. Missed prayers you record are added
-            here. Use “Edit counts” to enter older qaza, and “Prayed” each time
-            you make one up.
+            {tr(
+              '{n} made up so far. Missed prayers you record are added here. Use “Edit counts” to enter older qaza, and “Prayed” each time you make one up.',
+              { n: qazaMadeAll },
+            )}
           </Text>
         </View>
         {SALAH.map(sal => (
           <View key={sal} style={styles.qazaRow}>
-            <Text style={styles.prayerName}>{sal}</Text>
+            <Text style={styles.prayerName}>{tr(sal)}</Text>
             {editing ? (
               <View style={styles.stepper}>
                 <Pressable
@@ -798,7 +797,7 @@ function NamazTab({
                   style={[styles.prayedBtn, !t.qaza[sal] && styles.dim]}
                 >
                   <Check size={14} color={colors.white} strokeWidth={3} />
-                  <Text style={styles.prayedText}>Prayed</Text>
+                  <Text style={styles.prayedText}>{tr('Prayed')}</Text>
                 </Pressable>
               </>
             )}
@@ -854,30 +853,40 @@ function QuranTab({
   if (k.targetDays > 0) {
     const due = addDays(started, k.targetDays);
     const daysLeft = Math.max(1, k.targetDays - elapsed);
-    plan = `To finish by ${shortDate(due)}, read about ${Math.ceil(
-      left / daysLeft,
-    )} pages a day (${daysLeft} days left).`;
+    plan = tr(
+      'To finish by {date}, read about {n} pages a day ({left} days left).',
+      { date: shortDate(due), n: Math.ceil(left / daysLeft), left: daysLeft },
+    );
   } else if (avg > 0) {
-    plan = `At your pace (${avg.toFixed(
-      1,
-    )} pages a day) you'll finish in about ${Math.ceil(left / avg)} days.`;
+    plan = tr(
+      "At your pace ({avg} pages a day) you'll finish in about {n} days.",
+      { avg: avg.toFixed(1), n: Math.ceil(left / avg) },
+    );
   } else {
-    plan = 'Read a few pages a day to see when you will finish.';
+    plan = tr('Read a few pages a day to see when you will finish.');
   }
 
   const togglePara = (n: number) => {
     const pages = paraPages(n);
     const done = pages.every(p => readSet.has(p));
     if (done) {
-      Alert.alert(`Para ${n}`, 'Mark this para as not read?', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Clear', onPress: () => t.setPages(pages, false) },
-      ]);
+      Alert.alert(
+        tr('Chapter {n}', { n }),
+        tr('Mark this chapter as not read?'),
+        [
+          { text: tr('Cancel'), style: 'cancel' },
+          { text: tr('Clear'), onPress: () => t.setPages(pages, false) },
+        ],
+      );
     } else {
-      Alert.alert(`Para ${n}`, `Mark “${JUZ[n - 1].name}” as read?`, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Mark read', onPress: () => t.setPages(pages, true) },
-      ]);
+      Alert.alert(
+        tr('Chapter {n}', { n }),
+        tr('Mark “{name}” as read?', { name: JUZ[n - 1].name }),
+        [
+          { text: tr('Cancel'), style: 'cancel' },
+          { text: tr('Mark read'), onPress: () => t.setPages(pages, true) },
+        ],
+      );
     }
   };
 
@@ -893,28 +902,31 @@ function QuranTab({
         >
           <Text style={styles.ringPct}>{Math.floor(pct * 100)}%</Text>
           <Text style={styles.ringSub}>
-            {k.read.length} / {TOTAL_PAGES} pages
+            {tr('{n} pages', { n: `${k.read.length} / ${TOTAL_PAGES}` })}
           </Text>
         </Ring>
-        <Text style={styles.heroTitle}>Khatam #{k.done.length + 1}</Text>
+        <Text style={styles.heroTitle}>
+          {tr('Khatam')} #{k.done.length + 1}
+        </Text>
         <Text style={styles.heroSub}>
-          Started {shortDate(started)} · {parasDone}/30 paras complete
+          {tr('Started {date}', { date: shortDate(started) })} ·{' '}
+          {tr('{n} chapters complete', { n: `${parasDone}/30` })}
         </Text>
         <Pressable style={styles.heroBtn} onPress={openQuran}>
           <BookOpen size={16} color={colors.green} />
-          <Text style={styles.heroBtnText}>Continue reading</Text>
+          <Text style={styles.heroBtnText}>{tr('Continue reading')}</Text>
         </Pressable>
       </View>
 
-      <Card title="Khatam target">
+      <Card title={tr('Khatam target')}>
         <Chips
           options={[0, 30, 60, 90, 180, 365]}
           value={k.targetDays}
           onChange={t.setKhatamTarget}
-          format={v => (v ? `${v} days` : 'None')}
+          format={v => (v ? tr('{n} days', { n: v }) : tr('None'))}
         />
         <Text style={styles.plan}>{plan}</Text>
-        <Text style={styles.cardSub}>Daily reading goal (pages)</Text>
+        <Text style={styles.cardSub}>{tr('Daily reading goal (pages)')}</Text>
         <Chips
           options={[2, 5, 10, 20, 40]}
           value={t.goals.pages}
@@ -923,14 +935,14 @@ function QuranTab({
       </Card>
 
       <Card
-        title="Pages read"
+        title={tr('Pages read')}
         right={<RangeToggle range={range} setRange={setRange} />}
       >
         <View style={styles.statsRow}>
-          <Stat value={total} label="Pages" color={C.quran} />
-          <Stat value={avg.toFixed(1)} label="Avg / day (7d)" />
-          <Stat value={s.current} label="Day streak" color={C.namaz} />
-          <Stat value={k.done.length} label="Khatams" color={C.tasbih} />
+          <Stat value={total} label={tr('Pages')} color={C.quran} />
+          <Stat value={avg.toFixed(1)} label={tr('Avg / day (7d)')} />
+          <Stat value={s.current} label={tr('Day streak')} color={C.namaz} />
+          <Stat value={k.done.length} label={tr('Khatams')} color={C.tasbih} />
         </View>
         <BarChart
           goal={t.goals.pages}
@@ -942,7 +954,7 @@ function QuranTab({
         />
       </Card>
 
-      <Card title="Paras">
+      <Card title={tr('Chapters')}>
         <View style={styles.paraGrid}>
           {JUZ.map(j => {
             const pages = paraPages(j.n);
@@ -971,14 +983,14 @@ function QuranTab({
           })}
         </View>
         <Text style={styles.note}>
-          Pages you keep open for a few seconds in the 16-line Quran or the
-          surah reader are counted automatically. Tap a para to mark it read if
-          you read from a printed Quran.
+          {tr(
+            'Pages you keep open for a few seconds in the 16-line Quran or the surah reader are counted automatically. Tap a chapter to mark it read if you read from a printed Quran.',
+          )}
         </Text>
       </Card>
 
       {k.done.length > 0 && (
-        <Card title="Completed khatams">
+        <Card title={tr('Completed khatams')}>
           {k.done
             .slice()
             .reverse()
@@ -986,7 +998,8 @@ function QuranTab({
               <View key={i} style={styles.khatamRow}>
                 <Trophy size={18} color={colors.gold} />
                 <Text style={styles.khatamText}>
-                  Khatam #{k.done.length - i}: {shortDate(keyToDate(d.start))} –{' '}
+                  {tr('Khatam')} #{k.done.length - i}:{' '}
+                  {shortDate(keyToDate(d.start))} –{' '}
                   {shortDate(keyToDate(d.end))}
                 </Text>
               </View>
@@ -997,16 +1010,20 @@ function QuranTab({
         <Pressable
           onPress={() =>
             Alert.alert(
-              'Start a new khatam?',
-              'Your progress in the current khatam will be cleared. Your daily reading history stays.',
+              tr('Start a new khatam?'),
+              tr(
+                'Your progress in the current khatam will be cleared. Your daily reading history stays.',
+              ),
               [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Start new', onPress: t.newKhatam },
+                { text: tr('Cancel'), style: 'cancel' },
+                { text: tr('Start new'), onPress: t.newKhatam },
               ],
             )
           }
         >
-          <Text style={[styles.link, styles.center]}>Start a new khatam</Text>
+          <Text style={[styles.link, styles.center]}>
+            {tr('Start a new khatam')}
+          </Text>
         </Pressable>
       )}
     </>
@@ -1050,20 +1067,20 @@ function TasbihTab({
           track="rgba(255,255,255,0.15)"
         >
           <Text style={styles.ringPct}>{today}</Text>
-          <Text style={styles.ringSub}>of {goal} today</Text>
+          <Text style={styles.ringSub}>{tr('of {n} today', { n: goal })}</Text>
         </Ring>
         <Text style={styles.heroSub}>
           {today >= goal
-            ? 'MashaAllah! Today’s goal is complete.'
-            : `${goal - today} more to reach today’s goal`}
+            ? tr('MashaAllah! Today’s goal is complete.')
+            : tr('{n} more to reach today’s goal', { n: goal - today })}
         </Text>
         <Pressable style={styles.heroBtn} onPress={openTasbih}>
           <CircleDot size={16} color={colors.green} />
-          <Text style={styles.heroBtnText}>Open Tasbih</Text>
+          <Text style={styles.heroBtnText}>{tr('Open Tasbih')}</Text>
         </Pressable>
       </View>
 
-      <Card title="Daily goal">
+      <Card title={tr('Daily goal')}>
         <Chips
           options={[100, 300, 500, 1000, 3000]}
           value={goal}
@@ -1072,14 +1089,14 @@ function TasbihTab({
       </Card>
 
       <Card
-        title="Dhikr count"
+        title={tr('Dhikr count')}
         right={<RangeToggle range={range} setRange={setRange} />}
       >
         <View style={styles.statsRow}>
-          <Stat value={total} label="Total" color={C.tasbih} />
-          <Stat value={`${metDays}/${daysIn.length}`} label="Goal met" />
-          <Stat value={s.current} label="Day streak" color={C.namaz} />
-          <Stat value={allTime} label="All time" color={C.quran} />
+          <Stat value={total} label={tr('Total')} color={C.tasbih} />
+          <Stat value={`${metDays}/${daysIn.length}`} label={tr('Goal met')} />
+          <Stat value={s.current} label={tr('Day streak')} color={C.namaz} />
+          <Stat value={allTime} label={tr('All time')} color={C.quran} />
         </View>
         <BarChart
           goal={goal}
@@ -1096,14 +1113,14 @@ function TasbihTab({
         />
         <Legend
           items={[
-            { label: 'Goal met', color: C.ontime },
-            { label: 'Below goal', color: C.tasbih },
-            { label: 'Goal', color: colors.gold },
+            { label: tr('Goal met'), color: C.ontime },
+            { label: tr('Below goal'), color: C.tasbih },
+            { label: tr('Goal'), color: colors.gold },
           ]}
         />
       </Card>
 
-      <Card title="Today by dhikr">
+      <Card title={tr('Today by dhikr')}>
         {breakdown.length ? (
           breakdown.map(([name, v]) => (
             <HBar
@@ -1116,7 +1133,7 @@ function TasbihTab({
             />
           ))
         ) : (
-          <Text style={styles.note}>No tasbih counted yet today.</Text>
+          <Text style={styles.note}>{tr('No tasbih counted yet today.')}</Text>
         )}
       </Card>
     </>
@@ -1165,7 +1182,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+  // takes the spare width: Android can cut off the last word of bold Urdu
+  // text that is only as wide as it measures
+  cardTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: colors.text },
   cardSub: { fontSize: 13, fontWeight: '700', color: colors.muted },
   note: { fontSize: 12, color: colors.muted, lineHeight: 17 },
   link: { color: colors.green, fontWeight: '800', fontSize: 13 },

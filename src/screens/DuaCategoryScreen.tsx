@@ -2,6 +2,7 @@ import React from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ChevronRight } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { category, chapter } from '../duas';
 import type { RootStackParamList } from '../navigation';
@@ -14,7 +15,7 @@ export default function DuaCategoryScreen({ route, navigation }: Props) {
   const chapters = cat.chapters.map(chapter);
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={cat.title} back />
+      <ScreenHeader title={tr(cat.title)} back />
       <FlatList
         data={chapters}
         keyExtractor={c => String(c.id)}
@@ -32,7 +33,9 @@ export default function DuaCategoryScreen({ route, navigation }: Props) {
               <Text style={styles.ar}>{item.titleAr}</Text>
               <Text style={styles.ur}>{item.titleUr}</Text>
               <Text style={styles.count}>
-                {item.duas.length} dua{item.duas.length > 1 ? 's' : ''}
+                {item.duas.length === 1
+                  ? tr('1 dua')
+                  : tr('{n} duas', { n: item.duas.length })}
               </Text>
             </View>
             <ChevronRight size={18} color={colors.muted} />

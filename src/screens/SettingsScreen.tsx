@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Bell, BellOff, Check, LocateFixed, MapPin } from 'lucide-react-native';
+import { getLanguage, LANGUAGES, tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { defaultHanafi, detectPlace, keepKnownName } from '../location';
 import {
@@ -103,26 +104,55 @@ export default function SettingsScreen() {
 
   const source =
     settings.locationSource === 'gps'
-      ? 'From your device location'
+      ? tr('From your device location')
       : settings.locationSource === 'manual'
-      ? 'Entered manually'
-      : 'Default — location not set yet';
-  const autoAsr = defaultHanafi(settings.countryCode) ? 'Hanafi' : 'Standard';
+      ? tr('Entered manually')
+      : tr('Default — location not set yet');
+  const autoAsr = defaultHanafi(settings.countryCode)
+    ? tr('Hanafi')
+    : tr('Standard');
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Settings" />
+      <ScreenHeader title={tr('Settings')} />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.section}>Location</Text>
+        <Text style={styles.section}>{tr('App language')}</Text>
+        <View style={styles.card}>
+          <View style={styles.chips}>
+            {LANGUAGES.map(l => {
+              const on = getLanguage() === l.code;
+              return (
+                <Pressable
+                  key={l.code}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => update({ language: l.code })}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>
+                    {l.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.rowSub}>
+            {tr(
+              'Changes the app text only. The Quran, duas and hadith stay as they are.',
+            )}
+          </Text>
+        </View>
+
+        <Text style={styles.section}>{tr('Location')}</Text>
         <View style={styles.card}>
           <View style={styles.current}>
             <MapPin size={20} color={colors.green} />
             <View style={styles.flex}>
               <Text style={styles.rowTitle}>
-                {settings.city}
+                {tr(settings.city)}
                 {settings.country ? `, ${settings.country}` : ''}
               </Text>
               <Text style={styles.rowSub}>{source}</Text>
@@ -134,23 +164,25 @@ export default function SettingsScreen() {
             ) : (
               <>
                 <LocateFixed size={18} color={colors.white} />
-                <Text style={styles.btnText}>Use my current location</Text>
+                <Text style={styles.btnText}>
+                  {tr('Use my current location')}
+                </Text>
               </>
             )}
           </Pressable>
           {locError && <Text style={styles.error}>{locError}</Text>}
 
-          <Text style={styles.or}>or enter a city</Text>
+          <Text style={styles.or}>{tr('or enter a city')}</Text>
           <TextInput
             style={styles.input}
-            placeholder="City (e.g. London)"
+            placeholder={tr('City (e.g. London)')}
             placeholderTextColor={colors.muted}
             value={city}
             onChangeText={setCity}
           />
           <TextInput
             style={styles.input}
-            placeholder="Country (e.g. United Kingdom)"
+            placeholder={tr('Country (e.g. United Kingdom)')}
             placeholderTextColor={colors.muted}
             value={country}
             onChangeText={setCountry}
@@ -164,11 +196,11 @@ export default function SettingsScreen() {
             onPress={saveManual}
           >
             <Check size={16} color={colors.white} />
-            <Text style={styles.btnText}>Save city</Text>
+            <Text style={styles.btnText}>{tr('Save city')}</Text>
           </Pressable>
         </View>
 
-        <Text style={styles.section}>Asr time</Text>
+        <Text style={styles.section}>{tr('Asr time')}</Text>
         <View style={styles.card}>
           <View style={styles.segment}>
             {ASR.map(a => (
@@ -183,37 +215,39 @@ export default function SettingsScreen() {
                     settings.asr === a.key && styles.segTextOn,
                   ]}
                 >
-                  {a.label}
+                  {tr(a.label)}
                 </Text>
               </Pressable>
             ))}
           </View>
           <Text style={styles.rowSub}>
-            Auto uses {autoAsr} for your country. Hanafi is common in Pakistan,
-            India, Bangladesh and Turkey; Standard (Shafi'i, Maliki, Hanbali)
-            elsewhere. The Fajr/Isha calculation method is chosen automatically
-            for your location.
+            {tr(
+              "Auto uses {method} for your country. Hanafi is common in Pakistan, India, Bangladesh and Turkey; Standard (Shafi'i, Maliki, Hanbali) elsewhere. The Fajr/Isha calculation method is chosen automatically for your location.",
+              { method: autoAsr },
+            )}
           </Text>
         </View>
 
-        <Text style={styles.section}>Notifications</Text>
+        <Text style={styles.section}>{tr('Notifications')}</Text>
         <View style={styles.card}>
           {notif && !notif.allowed && (
             <View style={styles.notice}>
               <BellOff size={18} color={colors.danger} />
               <Text style={[styles.rowSub, styles.flex]}>
-                Notifications are turned off for Noor ul Quran.
+                {tr('Notifications are turned off for Noor ul Quran.')}
               </Text>
               <Pressable style={styles.smallBtn} onPress={allowNotifications}>
-                <Text style={styles.btnText}>Allow</Text>
+                <Text style={styles.btnText}>{tr('Allow')}</Text>
               </Pressable>
             </View>
           )}
           <View style={styles.switchRow}>
             <View style={styles.flex}>
-              <Text style={styles.rowTitle}>Prayer time alerts</Text>
+              <Text style={styles.rowTitle}>{tr('Prayer time alerts')}</Text>
               <Text style={styles.rowSub}>
-                When each prayer starts in {settings.city}
+                {tr('When each prayer starts in {city}', {
+                  city: tr(settings.city),
+                })}
               </Text>
             </View>
             <Switch
@@ -237,7 +271,7 @@ export default function SettingsScreen() {
                     style={[styles.chip, on && styles.chipOn]}
                   >
                     <Text style={[styles.chipText, on && styles.chipTextOn]}>
-                      {p}
+                      {tr(p)}
                     </Text>
                   </Pressable>
                 );
@@ -247,9 +281,9 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
           <View style={styles.switchRow}>
             <View style={styles.flex}>
-              <Text style={styles.rowTitle}>Ayah of the Day</Text>
+              <Text style={styles.rowTitle}>{tr('Ayah of the Day')}</Text>
               <Text style={styles.rowSub}>
-                A verse every day with your selected translations
+                {tr('A verse every day with your selected translations')}
               </Text>
             </View>
             <Switch
@@ -279,8 +313,9 @@ export default function SettingsScreen() {
           {notif?.allowed && !notif.exactAlarms && anyPrayer && (
             <Pressable onPress={openExactAlarmSettings}>
               <Text style={styles.hint}>
-                Prayer alerts may arrive up to an hour late. Tap to allow alarms
-                & reminders for on-time alerts.
+                {tr(
+                  'Prayer alerts may arrive up to an hour late. Tap to allow alarms & reminders for on-time alerts.',
+                )}
               </Text>
             </Pressable>
           )}
@@ -289,14 +324,16 @@ export default function SettingsScreen() {
               <Bell size={16} color={colors.green} />
               <Text style={styles.testText}>
                 {testSent
-                  ? 'Sent — check your notifications'
-                  : 'Send a test notification'}
+                  ? tr('Sent — check your notifications')
+                  : tr('Send a test notification')}
               </Text>
             </Pressable>
           )}
         </View>
 
-        <Text style={styles.section}>Translation</Text>
+        <Text style={styles.section}>
+          {tr('Translation of the Quran, duas and hadith')}
+        </Text>
         <View style={styles.card}>
           <View style={styles.switchRow}>
             <View style={styles.flex}>
@@ -331,7 +368,7 @@ export default function SettingsScreen() {
             style={styles.icon}
           />
           <Text style={styles.appName}>Noor ul Quran</Text>
-          <Text style={styles.appTag}>Read · Listen · Reflect</Text>
+          <Text style={styles.appTag}>{tr('Read · Listen · Reflect')}</Text>
         </View>
       </ScrollView>
     </View>

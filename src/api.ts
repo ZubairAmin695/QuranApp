@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { tr } from './i18n';
 import { hijriOf, ramadanDates, HIJRI_MONTHS } from './hijri';
 import { JUZ } from './juz';
 import { readOffline } from './offlineData';
-import { calcPrayerTimes } from './prayerCalc';
+import { calcFastTimes, calcPrayerTimes, FastTimes, Fiqh } from './prayerCalc';
 
 const ALADHAN = 'https://api.aladhan.com/v1';
 export const ARABIC = 'quran-uthmani';
@@ -314,8 +315,14 @@ async function geoOf(p: PrayerPlace): Promise<Geo> {
   } catch (e: any) {
     throw new Error(
       e?.code
-        ? `Could not find ${p.city}, ${p.country}. Check the spelling in Settings.`
-        : `Connect to the internet once to find ${p.city}, or use your location in Settings.`,
+        ? tr(
+            'Could not find {city}, {country}. Check the spelling in Settings.',
+            { city: p.city, country: p.country },
+          )
+        : tr(
+            'Connect to the internet once to find {city}, or use your location in Settings.',
+            { city: p.city },
+          ),
     );
   }
   const geo: Geo = {
@@ -409,16 +416,20 @@ export type RamadanDay = {
   gregorian: string; // DD-MM-YYYY
   sehri: string; // "HH:mm" (Fajr – stop eating)
   iftar: string; // "HH:mm" (Maghrib)
+  jafria?: FastTimes['jafria'];
 };
 
 /** Ramadan timetable for a Hijri year (calculated; moon sighting may shift it by a day). */
 export async function fetchRamadan(
   place: PrayerPlace,
   hijriYear: number,
+  fiqh: Fiqh = 'hanafi',
 ): Promise<RamadanDay[]> {
   const geo = await geoOf(place);
   return ramadanDates(hijriYear).map((date, i) => {
-    const { timings } = timingsFor(geo, date, place.hanafi);
+    const noon = new Date(date);
+    noon.setHours(12);
+    const t = calcFastTimes(geo.lat, geo.lng, noon, fiqh);
     return {
       day: i + 1,
       date,
@@ -426,8 +437,9 @@ export async function fetchRamadan(
       gregorian: `${pad(date.getDate())}-${pad(
         date.getMonth() + 1,
       )}-${date.getFullYear()}`,
-      sehri: timings.Fajr,
-      iftar: timings.Maghrib,
+      sehri: hhmm(t.sehri, geo.timezone),
+      iftar: hhmm(t.iftar, geo.timezone),
+      jafria: t.jafria,
     };
   });
 }

@@ -17,6 +17,7 @@ import {
   Share2,
   Square,
 } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { AYAT_E_KAREEMA, type Essential, KALIMAS, QUNOOT } from '../essentials';
 import type { EssentialsSection, RootStackParamList } from '../navigation';
@@ -32,7 +33,7 @@ const SECTIONS: {
   ur: string;
   items: Essential[];
 }[] = [
-  { key: 'kalimas', label: '6 Kalimas', ur: 'چھ کلمے', items: KALIMAS },
+  { key: 'kalimas', label: 'Kalma', ur: 'کلمہ', items: KALIMAS },
   {
     key: 'kareema',
     label: 'Ayat-e-Kareema',
@@ -75,7 +76,7 @@ export default function EssentialsScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Kalimas & Duas" back />
+      <ScreenHeader title={tr('Kalimas & Duas')} back />
       <View style={styles.tabs}>
         {SECTIONS.map(x => (
           <Pressable
@@ -90,7 +91,7 @@ export default function EssentialsScreen({ route, navigation }: Props) {
               style={[styles.tabText, x.key === section && styles.tabTextOn]}
               numberOfLines={1}
             >
-              {x.label}
+              {tr(x.label)}
             </Text>
           </Pressable>
         ))}
@@ -100,8 +101,8 @@ export default function EssentialsScreen({ route, navigation }: Props) {
         contentContainerStyle={[styles.list, playing && styles.listPlaying]}
       >
         <View style={styles.head}>
-          <Text style={styles.headUr}>{s.ur}</Text>
-          <Text style={styles.headEn}>{s.label}</Text>
+          {tr(s.label) !== s.ur && <Text style={styles.headUr}>{s.ur}</Text>}
+          <Text style={styles.headEn}>{tr(s.label)}</Text>
           <Pressable
             style={[styles.urToggle, showUrdu && styles.urToggleOn]}
             onPress={() => update({ showUrdu: !showUrdu })}
@@ -134,7 +135,7 @@ export default function EssentialsScreen({ route, navigation }: Props) {
               </View>
               <Pressable
                 hitSlop={10}
-                accessibilityLabel={`Share ${item.title}`}
+                accessibilityLabel={`${tr('Share')} ${item.title}`}
                 onPress={() =>
                   shareText({
                     title: `${item.title} — ${item.titleUr}`,
@@ -156,7 +157,9 @@ export default function EssentialsScreen({ route, navigation }: Props) {
                   style={styles.playBtn}
                   onPress={() => play(item)}
                   accessibilityLabel={
-                    playing?.key === item.key && !paused ? 'Pause' : 'Play'
+                    playing?.key === item.key && !paused
+                      ? tr('Pause')
+                      : tr('Play')
                   }
                 >
                   {playing?.key === item.key && loading ? (
@@ -182,7 +185,7 @@ export default function EssentialsScreen({ route, navigation }: Props) {
                 }
               >
                 <CircleDot size={16} color={colors.white} />
-                <Text style={styles.countText}>Count on Tasbih</Text>
+                <Text style={styles.countText}>{tr('Count on Tasbih')}</Text>
               </Pressable>
             )}
           </View>
@@ -220,7 +223,7 @@ export default function EssentialsScreen({ route, navigation }: Props) {
               hitSlop={10}
               onPress={() => setLoop(l => !l)}
               style={[styles.loopBtn, loop && styles.loopBtnOn]}
-              accessibilityLabel="Repeat"
+              accessibilityLabel={tr('Repeat')}
             >
               <Repeat size={16} color={loop ? colors.green : colors.white} />
             </Pressable>
@@ -240,7 +243,7 @@ export default function EssentialsScreen({ route, navigation }: Props) {
       {failed && !playing && (
         <Pressable style={styles.player} onPress={() => setFailed(false)}>
           <Text style={styles.playerText}>
-            Could not play the audio. Check your internet connection.
+            {tr('Could not play the audio. Check your internet connection.')}
           </Text>
         </Pressable>
       )}

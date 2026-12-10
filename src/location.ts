@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { PermissionsAndroid, Platform } from 'react-native';
 import Geolocation from '@react-native-community/geolocation';
 
@@ -15,7 +16,7 @@ export async function getDeviceCoords(): Promise<Coords> {
       PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
     );
     if (r !== PermissionsAndroid.RESULTS.GRANTED) {
-      throw new Error('Location permission was denied.');
+      throw new Error(tr('Location permission was denied.'));
     }
   } else {
     await new Promise<void>((resolve, reject) =>

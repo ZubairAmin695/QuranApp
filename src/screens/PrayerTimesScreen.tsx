@@ -8,21 +8,26 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AlarmClock,
+  CalendarDays,
   MapPin,
   Moon,
   Sun,
   Sunrise,
   Sunset,
 } from 'lucide-react-native';
+import { monthShort, tr } from '../i18n';
+import Halo from '../components/Halo';
 import ScreenHeader from '../components/ScreenHeader';
 import { PRAYERS, PrayerName } from '../api';
+import type { RootStackParamList } from '../navigation';
 import { useSettings } from '../settings';
 import { colors, radius, shadow } from '../theme';
 import {
   currentSlot,
-  formatRemaining,
+  formatCountdown,
   nextPrayer,
   to12h,
   useNow,
@@ -38,22 +43,27 @@ const ICON: Record<PrayerName, typeof Sun> = {
   Isha: Moon,
 };
 
+type RowState = { pressed: boolean; hovered?: boolean };
+
 export default function PrayerTimesScreen() {
-  const nav = useNavigation();
+  const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { settings } = useSettings();
   const { day, error, reload } = usePrayerTimes();
-  const now = useNow(30000);
+  const now = useNow(1000);
 
   if (error) {
     return (
       <View style={styles.screen}>
-        <ScreenHeader title="Prayer Times" />
+        <ScreenHeader title={tr('Prayer Times')} />
         <View style={styles.center}>
           <Text style={styles.muted}>
-            Could not load prayer times for {settings.city}: {error}
+            {tr('Could not load prayer times for {city}: {error}', {
+              city: tr(settings.city),
+              error,
+            })}
           </Text>
           <Pressable style={styles.btn} onPress={reload}>
-            <Text style={styles.btnText}>Retry</Text>
+            <Text style={styles.btnText}>{tr('Retry')}</Text>
           </Pressable>
         </View>
       </View>
@@ -62,7 +72,7 @@ export default function PrayerTimesScreen() {
   if (!day) {
     return (
       <View style={styles.screen}>
-        <ScreenHeader title="Prayer Times" />
+        <ScreenHeader title={tr('Prayer Times')} />
         <ActivityIndicator
           style={styles.center}
           color={colors.green}
@@ -77,67 +87,100 @@ export default function PrayerTimesScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Prayer Times" />
+      <ScreenHeader title={tr('Prayer Times')} />
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
+        <Pressable
+          style={({ pressed }) => [styles.hero, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityHint={tr('Calendar')}
+          onPress={() => nav.navigate('Calendar')}
+        >
+          <View style={styles.heroCalendar}>
+            <CalendarDays size={20} color={colors.goldLight} />
+          </View>
           <Pressable
             style={styles.loc}
-            onPress={() => nav.navigate('Settings' as never)}
+            onPress={() => nav.navigate('Tabs', { screen: 'Settings' })}
           >
             <MapPin size={14} color={colors.goldLight} />
             <Text style={styles.locText} numberOfLines={1}>
-              {settings.city.toUpperCase()}
+              {tr(settings.city).toUpperCase()}
               {settings.country ? `, ${settings.country.toUpperCase()}` : ''}
             </Text>
           </Pressable>
-          <Text style={styles.greg}>{day.gregorian}</Text>
+          <Text style={styles.greg}>{`${now.getDate()} ${monthShort(
+            now.getMonth(),
+          )} ${now.getFullYear()}`}</Text>
           <Text style={styles.hijri}>
-            {day.hijri.day} {day.hijri.monthEn} {day.hijri.year}
+            {day.hijri.day} {tr(day.hijri.monthEn)} {day.hijri.year}
           </Text>
           <Text style={styles.hijriAr}>{day.hijri.monthAr}</Text>
           <View style={styles.nextRow}>
             <View style={styles.nextBox}>
-              <Text style={styles.nextLabel}>Next · {next.name}</Text>
-              <Text style={styles.nextTime}>
+              <Text style={styles.nextLabel}>
+                {tr('Next')} · {tr(next.name)}
+              </Text>
+              <Text
+                style={styles.nextTime}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {to12h(day.timings[next.name])}
               </Text>
             </View>
             <View style={styles.nextBox}>
-              <Text style={styles.nextLabel}>Remaining</Text>
-              <Text style={styles.nextTime}>
-                {formatRemaining(next.remainingMs)}
+              <Text style={styles.nextLabel}>{tr('Remaining')}</Text>
+              <Text
+                style={styles.nextTime}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatCountdown(next.remainingMs)}
               </Text>
             </View>
           </View>
-        </View>
+        </Pressable>
 
-        <Text style={styles.section}>Today's Timetable</Text>
+        <Text style={styles.section}>{tr("Today's Timetable")}</Text>
         {PRAYERS.map(p => {
           const Icon = ICON[p];
           const active = p === slot;
           return (
-            <View key={p} style={[styles.row, active && styles.rowActive]}>
-              <View style={[styles.rowIcon, active && styles.rowIconActive]}>
-                <Icon size={18} color={active ? colors.white : colors.gold} />
-              </View>
+            <Pressable
+              key={p}
+              style={({ pressed, hovered }: RowState) => [
+                styles.row,
+                active && styles.rowActive,
+                (pressed || hovered) && styles.rowHover,
+              ]}
+            >
+              {active ? (
+                <Halo size={40} color={colors.green}>
+                  <Icon size={18} color={colors.goldLight} />
+                </Halo>
+              ) : (
+                <View style={styles.rowIcon}>
+                  <Icon size={18} color={colors.gold} />
+                </View>
+              )}
               <Text style={[styles.rowName, active && styles.rowNameActive]}>
-                {p}
+                {tr(p)}
               </Text>
               {p === next.name && (
                 <View style={styles.nextTag}>
                   <AlarmClock size={12} color={colors.green} />
-                  <Text style={styles.nextTagText}>Next</Text>
+                  <Text style={styles.nextTagText}>{tr('Next')}</Text>
                 </View>
               )}
               <Text style={[styles.rowTime, active && styles.rowNameActive]}>
                 {to12h(day.timings[p])}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
         <Text style={styles.note}>
-          {day.method ? `${day.method}. ` : ''}Change location or Asr method in
-          Settings.
+          {day.method ? `${day.method}. ` : ''}
+          {tr('Change location or Asr method in Settings.')}
         </Text>
       </ScrollView>
     </View>
@@ -167,7 +210,19 @@ const styles = StyleSheet.create({
     padding: 20,
     ...shadow,
   },
-  loc: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pressed: { opacity: 0.92, transform: [{ scale: 0.98 }] },
+  heroCalendar: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loc: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 44 },
   locText: {
     color: colors.goldLight,
     fontWeight: '800',
@@ -197,6 +252,7 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 24,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
     marginTop: 4,
   },
   section: {
@@ -210,21 +266,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     backgroundColor: colors.card,
-    borderRadius: radius.md,
+    borderRadius: 34,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
+    paddingVertical: 12,
+    paddingLeft: 14,
+    paddingRight: 20,
   },
   rowActive: { backgroundColor: colors.sage, borderColor: colors.sage },
   rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.sand,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowIconActive: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  rowHover: { borderColor: colors.gold, transform: [{ scale: 1.03 }] },
   rowName: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
   rowNameActive: { color: colors.white },
   rowTime: { fontSize: 16, fontWeight: '700', color: colors.green },

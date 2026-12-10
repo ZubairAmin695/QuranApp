@@ -1,7 +1,6 @@
 /** Share Quran ayahs, duas, hadith and other texts through the system share sheet. */
+import { tr } from './i18n';
 import { Share } from 'react-native';
-
-const FOOTER = '— Shared from Noor ul Quran app';
 
 /** Joins the non-empty parts with blank lines and adds the app footer. */
 export function shareText(opts: {
@@ -17,7 +16,7 @@ export function shareText(opts: {
     opts.urdu?.trim(),
     opts.english?.trim(),
     opts.reference && `(${opts.reference})`,
-    FOOTER,
+    tr('— Shared from Noor ul Quran app'),
   ].filter(Boolean);
   return Share.share({ message: parts.join('\n\n') }).catch(() => undefined);
 }

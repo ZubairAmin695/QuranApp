@@ -25,6 +25,7 @@ type Method = {
   dhuhrMin?: number;
 };
 
+const KARACHI = 'University of Islamic Sciences, Karachi';
 // The calculation authorities Aladhan chooses from (GET /v1/methods).
 const METHODS: Method[] = [
   { name: 'Muslim World League', at: [51.52, -0.136], fajr: 18, isha: 17 },
@@ -47,7 +48,7 @@ const METHODS: Method[] = [
     ishaMin: 90,
   },
   {
-    name: 'University of Islamic Sciences, Karachi',
+    name: KARACHI,
     at: [24.861, 67.01],
     fajr: 18,
     isha: 18,
@@ -187,5 +188,44 @@ export function calcPrayerTimes(
     Maghrib: t.maghrib,
     Isha: t.isha,
     method: m.name,
+  };
+}
+
+/** which school's Ramadan timetable to show */
+export type Fiqh = 'hanafi' | 'jafria';
+
+export type FastTimes = {
+  sehri: Date;
+  iftar: Date;
+  /** Jafria only: 10 minutes either side of Hanafi, or the Qum method */
+  jafria?: 'tenMinutes' | 'qum';
+};
+
+/**
+ * End of sehri and iftar. Calendars in Pakistan and around it print Fiqa
+ * Jafria as sehri 10 minutes earlier and iftar 10 minutes later than Hanafi.
+ * Elsewhere use the usual Jafari calculation (Leva Institute, Qum): Fajr at
+ * 16 degrees and Maghrib at 4 degrees below the horizon.
+ */
+export function calcFastTimes(
+  lat: number,
+  lng: number,
+  date: Date,
+  fiqh: Fiqh,
+): FastTimes {
+  if (fiqh === 'jafria' && nearestMethod(lat, lng).name !== KARACHI) {
+    const p = new CalculationParameters('Other', 16, 14, 0, 4);
+    p.highLatitudeRule = HighLatitudeRule.TwilightAngle;
+    const t = new PrayerTimes(new Coordinates(lat, lng), date, p);
+    return { sehri: t.fajr, iftar: t.maghrib, jafria: 'qum' };
+  }
+  const t = calcPrayerTimes(lat, lng, date, false);
+  if (fiqh === 'hanafi') {
+    return { sehri: t.Fajr, iftar: t.Maghrib };
+  }
+  return {
+    sehri: new Date(t.Fajr.getTime() - 10 * 60000),
+    iftar: new Date(t.Maghrib.getTime() + 10 * 60000),
+    jafria: 'tenMinutes',
   };
 }

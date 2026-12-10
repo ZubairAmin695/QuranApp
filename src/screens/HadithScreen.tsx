@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import type { RootStackParamList } from '../navigation';
 import { colors, radius } from '../theme';
@@ -34,7 +35,7 @@ export default function HadithScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Sahih Bukhari" back />
+      <ScreenHeader title={tr('Sahih Bukhari')} back />
       <FlatList
         data={books}
         keyExtractor={b => String(b.n)}
@@ -43,13 +44,14 @@ export default function HadithScreen() {
         ListHeaderComponent={
           <View style={styles.head}>
             <Text style={styles.headAr}>صحيح البخاري</Text>
-            <Text style={styles.headEn}>Sahih Bukhari</Text>
+            <Text style={styles.headEn}>{tr('Sahih Bukhari')}</Text>
             <Text style={styles.headSub}>
-              Total Books: {data.books.length} • Total Hadiths: {data.total}
+              {tr('Total Books: {n}', { n: data.books.length })} •{' '}
+              {tr('Total Hadiths: {n}', { n: data.total })}
             </Text>
             <TextInput
               style={styles.filter}
-              placeholder="Filter books"
+              placeholder={tr('Filter books')}
               placeholderTextColor={colors.muted}
               value={filter}
               onChangeText={setFilter}
@@ -69,10 +71,13 @@ export default function HadithScreen() {
             <Text style={styles.title}>{item.title}</Text>
             <View style={styles.meta}>
               <Text style={styles.chip}>
-                Range: {item.first} - {item.last}
+                {tr('Range: {from} - {to}', {
+                  from: item.first,
+                  to: item.last,
+                })}
               </Text>
               <Text style={styles.chip}>
-                Total Hadith: {item.last - item.first + 1}
+                {tr('Total Hadiths: {n}', { n: item.last - item.first + 1 })}
               </Text>
             </View>
           </Pressable>

@@ -2,6 +2,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Rect } from 'react-native-svg';
+import { weekdayLetter } from '../i18n';
 import { colors } from '../theme';
 
 /** A progress ring with optional content in the middle. */
@@ -186,9 +187,9 @@ export function MonthHeatmap({
   return (
     <View>
       <View style={styles.weekHead}>
-        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w, i) => (
+        {[0, 1, 2, 3, 4, 5, 6].map(i => (
           <Text key={i} style={[styles.weekDay, { width: cell }]}>
-            {w}
+            {weekdayLetter(i)}
           </Text>
         ))}
       </View>

@@ -11,6 +11,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Search } from 'lucide-react-native';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import { searchQuran, SearchMatch } from '../api';
 import type { RootStackParamList } from '../navigation';
@@ -40,12 +41,12 @@ export default function SearchScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Search" back />
+      <ScreenHeader title={tr('Search')} back />
       <View style={styles.inputWrap}>
         <Search size={18} color={colors.muted} />
         <TextInput
           style={styles.input}
-          placeholder="Search in English, Urdu or Arabic"
+          placeholder={tr('Search in English, Urdu or Arabic')}
           placeholderTextColor={colors.muted}
           value={query}
           onChangeText={setQuery}
@@ -64,7 +65,9 @@ export default function SearchScreen() {
           keyExtractor={r => `${r.surah}:${r.ayah}`}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
-            <Text style={styles.count}>{results.length} results</Text>
+            <Text style={styles.count}>
+              {tr('{n} results', { n: results.length })}
+            </Text>
           }
           renderItem={({ item }) => (
             <Pressable

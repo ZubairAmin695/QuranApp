@@ -10,6 +10,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RotateCcw } from 'lucide-react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { tr } from '../i18n';
 import ScreenHeader from '../components/ScreenHeader';
 import type { RootStackParamList } from '../navigation';
 import { colors, radius, shadow } from '../theme';
@@ -83,7 +84,7 @@ export default function TasbihScreen({ route }: Props) {
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="Tasbih"
+        title={tr('Tasbih')}
         back
         right={
           <Pressable hitSlop={10} onPress={() => setCount(0)}>
@@ -127,15 +128,15 @@ export default function TasbihScreen({ route }: Props) {
           >
             <View style={styles.counterInner}>
               <Text style={styles.count}>{inRound}</Text>
-              <Text style={styles.of}>of {target}</Text>
+              <Text style={styles.of}>{tr('of {n}', { n: target })}</Text>
             </View>
           </Animated.View>
-          <Text style={styles.hint}>Tap anywhere on the circle</Text>
+          <Text style={styles.hint}>{tr('Tap anywhere on the circle')}</Text>
         </Pressable>
 
         <View style={styles.goal}>
           <View style={styles.goalHead}>
-            <Text style={styles.goalText}>Today's goal</Text>
+            <Text style={styles.goalText}>{tr("Today's goal")}</Text>
             <Text style={styles.goalText}>
               {today} / {goals.tasbih}
               {today >= goals.tasbih ? '  ✓' : ''}
@@ -147,8 +148,8 @@ export default function TasbihScreen({ route }: Props) {
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.stat}>Rounds: {rounds}</Text>
-          <Text style={styles.stat}>Total: {count}</Text>
+          <Text style={styles.stat}>{tr('Rounds: {n}', { n: rounds })}</Text>
+          <Text style={styles.stat}>{tr('Total: {n}', { n: count })}</Text>
         </View>
         <View style={styles.targets}>
           {TARGETS.map(t => (
